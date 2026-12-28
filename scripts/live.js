@@ -43,13 +43,15 @@ async function inspect(ext, name, site) {
       names,
       expected: names.some((n) => n.toLowerCase().includes(kw)),
       blocked: !!el.querySelector('.cleanbook-overlay'),
+      covered: [...el.querySelectorAll('.cleanbook-overlay')].every((o) => o.offsetWidth * o.offsetHeight > el.offsetWidth * el.offsetHeight * 0.9),
     };
   }), { item: site.item, people: site.people, kw: keyword.toLowerCase() });
 
   if (!books.some((b) => b.names.length)) return { name, status: '판정 불가', reason: '저자/출판사 요소를 찾지 못함' };
   const wrong = books.filter((b) => b.blocked && !b.expected);
   const missed = books.filter((b) => !b.blocked && b.expected);
-  return { name, status: wrong.length || missed.length ? '실패' : '통과', total: books.length, blocked: books.filter((b) => b.blocked).length, wrong, missed };
+  const partial = books.filter((b) => b.blocked && !b.covered);
+  return { name, status: wrong.length || missed.length || partial.length ? '실패' : '통과', total: books.length, blocked: books.filter((b) => b.blocked).length, wrong, missed, partial };
 }
 
 (async () => {
@@ -61,8 +63,9 @@ async function inspect(ext, name, site) {
       .catch((e) => ({ name, status: '판정 불가', reason: e.message.split('\n')[0] }))));
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ keyword, at: new Date().toISOString(), results }, null, 2));
     for (const r of results) {
-      console.log(`${r.name}: ${r.status} ${r.reason || `(책 ${r.total}, 차단 ${r.blocked}, 오차단 ${r.wrong.length}, 누락 ${r.missed.length})`}`);
+      console.log(`${r.name}: ${r.status} ${r.reason || `(책 ${r.total}, 차단 ${r.blocked}, 오차단 ${r.wrong.length}, 누락 ${r.missed.length}, 일부만 가림 ${r.partial.length})`}`);
       for (const b of r.wrong || []) console.log(`  오차단: ${b.names.join(', ')} | ${b.text}`);
+      for (const b of r.partial || []) console.log(`  일부만 가림: ${b.names.join(', ')} | ${b.text}`);
       for (const b of r.missed || []) console.log(`  누락: ${b.names.join(', ')} | ${b.text}`);
     }
     // 0 통과, 1 실패, 2 판정 불가. 확인하지 못한 것을 통과로 처리하지 않는다.

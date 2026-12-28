@@ -1,7 +1,7 @@
 // Yes24 메인과 분야별 목록은 저자를 "이두리,박세찌 공저", "A 저/B 역"처럼 한 덩어리로 표시한다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, blockedWith } = require('./harness');
+const { launch, blockedWith, uncovered } = require('./harness');
 
 const site = { url: 'https://www.yes24.com/main/default.aspx', fixture: 'yes24-cards.html' };
 let ext;
@@ -31,4 +31,10 @@ test('Yes24 카드: "정확히 일치"를 켜도 역할과 공저자를 나눠�
 test('Yes24 카드: "정확히 일치"를 끄면 일부만 같아도 가린다', async () => {
   await ext.setExact(false);
   assert.deepEqual((await blockedWith(ext, site, ['김하나'])).ids, ['one', 'similar']);
+});
+
+test('Yes24 카드: 상단 배너에서도 표지까지 가린다', async () => {
+  const { page, ids } = await blockedWith(ext, site, ['한여덟']);
+  assert.deepEqual(ids, ['banner']);
+  assert.deepEqual(await uncovered(page), []);
 });
