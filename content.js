@@ -40,7 +40,7 @@ const SITE_CONFIG = {
     // 오직 <span class="authPub info_auth"> 와 <span class="authPub info_pub"> 만 잡습니다.
     // (.goods_auth, .goods_pub은 타일형 뷰 호환성을 위해 남김 - 제목은 포함 안 함)
     targetSelector: '.info_auth, .info_pub, .goods_auth, .goods_pub, .authPub a',
-    containerSelectors: ['li', 'tr', '.goods_grp', 'div[class*="item"]'],
+    containerSelectors: ['li', 'tr', '.goods_grp', '.itemUnit', 'div[class*="item"]'],
     splitNames: splitYes24Names,
     color: '#0089FF'
   }

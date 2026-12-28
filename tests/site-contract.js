@@ -1,7 +1,7 @@
 // 세 서점이 똑같이 지켜야 하는 동작. 서점별 테스트 파일은 url/fixture만 넘긴다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { SENTINEL, launch, blockedWith, blockedIds } = require('./harness');
+const { SENTINEL, launch, blockedWith, blockedIds, uncovered } = require('./harness');
 
 module.exports = function siteContract(site) {
   let ext;
@@ -23,6 +23,11 @@ module.exports = function siteContract(site) {
   test(`${site.name}: 제목에만 키워드가 있는 책은 가리지 않는다`, { todo: site.knownBug }, async () => {
     const { ids } = await blockedWith(ext, site, ['gemini']);
     assert.ok(!ids.includes('title-only'), '제목 때문에 오차단됨');
+  });
+
+  test(`${site.name}: 가림막이 책 전체를 덮는다`, async () => {
+    const { page } = await blockedWith(ext, site, ['나쁜출판']);
+    assert.deepEqual(await uncovered(page), []);
   });
 
   test(`${site.name}: 가림막을 클릭하면 이동 없이 그 책만 보인다`, async () => {

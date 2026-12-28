@@ -54,6 +54,13 @@ async function openFixture(ext, url, fixture) {
 const blockedIds = (page) => page.evaluate(() => [...document.querySelectorAll('.cleanbook-overlay')]
   .map((o) => o.closest('[data-book]').dataset.book).sort());
 
+// 가림막보다 책 카드가 더 큰 책의 id. 테두리 두께만큼의 차이는 허용한다.
+const uncovered = (page) => page.evaluate(() => [...document.querySelectorAll('.cleanbook-overlay')].filter((o) => {
+  const cover = o.getBoundingClientRect();
+  const book = o.closest('[data-book]').getBoundingClientRect();
+  return cover.width < book.width - 4 || cover.height < book.height - 4;
+}).map((o) => o.closest('[data-book]').dataset.book));
+
 // fixture의 "sentinel" 책은 모든 테스트에서 차단된다. 이 책이 가려지면 필터가 한 바퀴 돌았다는 뜻이라
 // "차단되지 않았다"를 시간 대기 없이 판정할 수 있다.
 const SENTINEL = '센티널출판';
@@ -65,4 +72,4 @@ async function blockedWith(ext, site, keywords) {
   return { page, ids };
 }
 
-module.exports = { ROOT, SENTINEL, launch, shippedFiles, blockedWith, blockedIds };
+module.exports = { ROOT, SENTINEL, launch, shippedFiles, blockedWith, blockedIds, uncovered };
