@@ -19,6 +19,10 @@ if (!same(manifest.content_scripts.flatMap((c) => c.matches), hosts)) {
   errors.push('manifest.json: 대상 사이트가 바뀌었다. 새 서점이면 tests/에 fixture와 테스트를 추가하고 이 목록을 갱신한다.');
 }
 
+for (const host of hosts.map((h) => h.split('*.')[1].split('/')[0])) {
+  if (!read('PRIVACY.md').includes(host)) errors.push(`PRIVACY.md: 접근하는 사이트 ${host}가 빠져 있다.`);
+}
+
 // 2. manifest가 쓰는 파일은 실제로 있고 배포 zip에 들어가야 한다.
 const used = [manifest.action.default_popup, ...Object.values(manifest.icons),
   ...Object.values(manifest.action.default_icon), ...manifest.content_scripts.flatMap((c) => c.js)];
