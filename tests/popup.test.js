@@ -55,15 +55,32 @@ test('팝업: 배열이 아닌 백업 파일은 거부한다', async () => {
   assert.deepEqual(await ext.getBlocked(), ['가출판']);
 });
 
-test('팝업: 문자열이 아닌 값이 섞인 백업을 복구해도 목록이 보인다', { todo: '숫자가 저장되면 localeCompare가 예외를 던진다' }, async () => {
-  await importJson(['가출판', 123]);
+test('팝업: 문자열이 아닌 값이 섞인 백업을 복구해도 목록이 보인다', async () => {
+  await importJson(['가출판', 123, null]);
+  assert.deepEqual(await ext.getBlocked(), ['가출판']);
   await ext.popup.reload();
   await items().first().waitFor({ timeout: 3000 });
 });
 
-test('팝업: 이름의 꺾쇠괄호를 글자 그대로 보여준다', { todo: 'innerHTML에 이름을 그대로 넣는다' }, async () => {
+test('팝업: 이름의 꺾쇠괄호를 글자 그대로 보여준다', async () => {
   await ext.setBlocked(['<i>출판</i>']);
   await ext.popup.reload();
   await items().first().waitFor({ timeout: 3000 });
   assert.equal(await items().first().textContent(), '<i>출판</i>');
+});
+
+test('팝업: 이미 숫자가 저장된 사용자도 목록을 볼 수 있다', async () => {
+  await ext.setBlocked([123, '가출판']);
+  await ext.popup.reload();
+  await items().first().waitFor({ timeout: 3000 });
+  assert.deepEqual(await items().allTextContents(), ['가출판']);
+});
+
+test('팝업: 목록 검색은 일치하는 이름만 남기고 일치한 글자를 강조한다', async () => {
+  await ext.setBlocked(['ABC출판', 'a<b>북스', '다른곳']);
+  await ext.popup.reload();
+  await ext.popup.fill('#searchInput', 'b');
+  await ext.popup.waitForFunction(() => document.querySelectorAll('#blockList li').length === 2);
+  assert.deepEqual((await items().allTextContents()).sort(), ['ABC출판', 'a<b>북스'].sort());
+  assert.deepEqual((await ext.popup.locator('#blockList b').allTextContents()).sort(), ['B', 'b']);
 });

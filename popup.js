@@ -85,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                   browserAPI.storage.sync.get(['blockedPublishers'], (result) => {
                       const currentBlocked = result.blockedPublishers || [];
-                      const newSet = new Set([...currentBlocked, ...importedData]);
+                      const newSet = new Set([...currentBlocked, ...importedData].filter(isName));
                       const mergedList = Array.from(newSet);
 
                       browserAPI.storage.sync.set({ blockedPublishers: mergedList }, () => {
@@ -120,13 +120,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function isName(value) {
+    return typeof value === 'string' && value.trim() !== '';
+  }
+
   function escapeRegExp(string) {
     return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   function loadList() {
     browserAPI.storage.sync.get(['blockedPublishers'], (result) => {
-      let blocked = result.blockedPublishers || [];
+      let blocked = (result.blockedPublishers || []).filter(isName);
 
       blocked.sort((a, b) => a.localeCompare(b, 'ko'));
 
@@ -139,23 +143,36 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (blocked.length === 0) {
           const msg = keyword ? '검색 결과가 없습니다.' : '목록이 비어있습니다.';
-          list.innerHTML = `<li style="justify-content:center; color:#999; background:none; box-shadow:none;">${msg}</li>`;
+          const empty = document.createElement('li');
+          empty.style.cssText = 'justify-content:center; color:#999; background:none; box-shadow:none;';
+          empty.textContent = msg;
+          list.appendChild(empty);
           return;
       }
 
       blocked.forEach(pub => {
         const li = document.createElement('li');
 
-        let displayText = pub;
-        if (keyword) {
-            const safeKeyword = escapeRegExp(keyword);
-            const regex = new RegExp(`(${safeKeyword})`, 'gi');
-            displayText = pub.replace(regex, '<b style="color:#474c98;">$1</b>');
-        }
+        const name = document.createElement('span');
+        // 괄호로 묶은 정규식으로 나누면 홀수 번째 조각이 검색어와 일치한 부분이다
+        const parts = keyword ? pub.split(new RegExp(`(${escapeRegExp(keyword)})`, 'gi')) : [pub];
+        parts.forEach((part, i) => {
+          if (i % 2 === 0) {
+            name.append(part);
+            return;
+          }
+          const match = document.createElement('b');
+          match.style.color = '#474c98';
+          match.textContent = part;
+          name.append(match);
+        });
 
-        li.innerHTML = `<span>${displayText}</span> <span class="del">X</span>`;
+        const del = document.createElement('span');
+        del.className = 'del';
+        del.textContent = 'X';
+        li.append(name, ' ', del);
 
-        li.querySelector('.del').addEventListener('click', () => {
+        del.addEventListener('click', () => {
           browserAPI.storage.sync.get(['blockedPublishers'], (res) => {
               const currentList = res.blockedPublishers || [];
               const newList = currentList.filter(t => t !== pub);

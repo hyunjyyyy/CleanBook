@@ -27,8 +27,7 @@ for (const f of new Set(used)) {
   if (!shipped.some((s) => f === s || f.startsWith(`${s}/`))) errors.push(`${f}: build.sh의 FILES에 없어 배포에서 빠진다.`);
 }
 
-// 3. 소스 규칙. innerHTML 허용치는 현재 개수이며 줄이기만 한다.
-const innerHtmlLimit = { 'content.js': 1, 'popup.js': 2 };
+// 3. 소스 규칙.
 for (const f of shipped.filter((s) => s.endsWith('.js'))) {
   const src = read(f);
   const syntax = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
@@ -38,9 +37,7 @@ for (const f of shipped.filter((s) => s.endsWith('.js'))) {
   if (banned) errors.push(`${f}: ${banned[1]} 금지. PRIVACY.md에서 데이터를 외부로 보내지 않는다고 약속했다.`);
 
   const count = (src.match(/\.innerHTML\s*=\s*`[^`]*\$\{/g) || []).length;
-  const limit = innerHtmlLimit[f] || 0;
-  if (count > limit) errors.push(`${f}: 변수를 넣은 innerHTML ${count}개 (허용 ${limit}). textContent나 createElement를 쓴다.`);
-  if (count < limit) errors.push(`${f}: innerHTML이 ${count}개로 줄었다. scripts/check.js의 허용치도 ${count}로 낮춘다.`);
+  if (count) errors.push(`${f}: 변수를 넣은 innerHTML ${count}개. 이름이 HTML로 해석되니 textContent나 createElement를 쓴다.`);
 }
 
 if (errors.length) {

@@ -68,7 +68,7 @@ function kyoboBlock(blockedList) {
 
         const cleanText = text.replace(/\s+/g, ' ').toLowerCase();
         const matchedKeyword = blockedList.find(blocked => {
-            if (!blocked) return false;
+            if (typeof blocked !== 'string') return false;
             const keyword = blocked.toLowerCase().trim();
             return keyword.length >= 1 && cleanText.includes(keyword);
         });
@@ -116,7 +116,7 @@ function aladinBlock(blockedList) {
         const cleanText = text.replace(/\s+/g, ' ').toLowerCase();
 
         const matchedKeyword = blockedList.find(blocked => {
-            if (!blocked) return false;
+            if (typeof blocked !== 'string') return false;
             const keyword = blocked.toLowerCase().trim();
             return keyword.length >= 1 && cleanText.includes(keyword);
         });
@@ -161,7 +161,7 @@ function yes24Block(blockedList) {
         const text = target.innerText.trim();
         const cleanText = text.replace(/\s+/g, ' ').toLowerCase();
         const matchedKeyword = blockedList.find(blocked => {
-            if (!blocked) return false;
+            if (typeof blocked !== 'string') return false;
             const keyword = blocked.toLowerCase().trim();
             return keyword.length >= 1 && cleanText.includes(keyword);
         });
@@ -201,7 +201,7 @@ function blockItem(element, name, color) {
     overlay.innerHTML = `
       <div style="
         background:white;
-        border:2px solid ${finalColor};
+        border:2px solid;
         padding:10px;
         border-radius:6px;
         text-align:center;
@@ -215,10 +215,12 @@ function blockItem(element, name, color) {
         line-height: 1.5 !important;
         word-break: keep-all !important;
       ">
-        🚫 ${name}<br>
+        🚫 <span class="cleanbook-name"></span><br>
         <span style="font-size:11px; color:#999; font-weight:normal;">클릭하여 보기</span>
       </div>
     `;
+    overlay.firstElementChild.style.borderColor = finalColor;
+    overlay.querySelector('.cleanbook-name').textContent = name;
 
     overlay.style.position = 'absolute';
     overlay.style.top = '0';
