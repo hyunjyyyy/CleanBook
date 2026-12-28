@@ -1,0 +1,61 @@
+// 실제 서점에서 확장을 돌려 증거(스크린샷 + 책별 판정)를 evidence/에 남긴다.
+// 사용법: npm run live -- [키워드]   로그인, 봇 차단 우회는 하지 않는다.
+const fs = require('node:fs');
+const path = require('node:path');
+const { ROOT, launch } = require('../tests/harness');
+
+const keyword = process.argv[2] || 'gemini';
+const q = encodeURIComponent(keyword);
+const out = path.join(ROOT, 'evidence');
+
+// people: 저자/출판사 요소. content.js와 따로 적어야 선택자 실수를 잡을 수 있다.
+const SITES = {
+  kyobo: { url: `https://search.kyobobook.co.kr/search?keyword=${q}`, item: '.prod_item', people: '.prod_author_info .author, .prod_publish .text' },
+  aladin: { url: `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=All&SearchWord=${q}`, item: '.ss_book_box', people: 'a[href*="AuthorSearch"], a[href*="PublisherSearch"]' },
+  yes24: { url: `https://www.yes24.com/product/search?domain=ALL&query=${q}`, item: '#yesSchList > li', people: '.info_auth, .info_pub' },
+};
+
+async function inspect(ext, name, site) {
+  const page = await ext.context.newPage();
+  await page.goto(site.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const found = await page.locator(site.item).first().waitFor({ state: 'attached', timeout: 10000 }).then(() => true, () => false);
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
+  if (!found) return { name, status: '판정 불가', reason: `검색 결과를 찾지 못함 (도착: ${page.url()})` };
+
+  const books = await page.evaluate(({ item, people, kw }) => [...document.querySelectorAll(item)].map((el) => {
+    const names = [...el.querySelectorAll(people)].map((e) => e.innerText.trim()).filter(Boolean);
+    return {
+      text: el.innerText.replace(/\s+/g, ' ').slice(0, 90),
+      names,
+      expected: names.some((n) => n.toLowerCase().includes(kw)),
+      blocked: !!el.querySelector('.cleanbook-overlay'),
+    };
+  }), { ...site, kw: keyword.toLowerCase() });
+
+  if (!books.some((b) => b.names.length)) return { name, status: '판정 불가', reason: '저자/출판사 요소를 찾지 못함' };
+  const wrong = books.filter((b) => b.blocked && !b.expected);
+  const missed = books.filter((b) => !b.blocked && b.expected);
+  return { name, status: wrong.length || missed.length ? '실패' : '통과', total: books.length, blocked: books.filter((b) => b.blocked).length, wrong, missed };
+}
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const ext = await launch();
+  try {
+    await ext.setBlocked([keyword]);
+    const results = await Promise.all(Object.entries(SITES).map(([name, site]) => inspect(ext, name, site)
+      .catch((e) => ({ name, status: '판정 불가', reason: e.message.split('\n')[0] }))));
+    fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ keyword, at: new Date().toISOString(), results }, null, 2));
+    for (const r of results) {
+      console.log(`${r.name}: ${r.status} ${r.reason || `(책 ${r.total}, 차단 ${r.blocked}, 오차단 ${r.wrong.length}, 누락 ${r.missed.length})`}`);
+      for (const b of r.wrong || []) console.log(`  오차단: ${b.names.join(', ')} | ${b.text}`);
+      for (const b of r.missed || []) console.log(`  누락: ${b.names.join(', ')} | ${b.text}`);
+    }
+    // 0 통과, 1 실패, 2 판정 불가. 확인하지 못한 것을 통과로 처리하지 않는다.
+    const has = (s) => results.some((r) => r.status === s);
+    process.exitCode = has('실패') ? 1 : has('판정 불가') ? 2 : 0;
+  } finally {
+    await ext.close();
+  }
+})();

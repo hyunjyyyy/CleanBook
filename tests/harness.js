@@ -1,0 +1,67 @@
+// 배포 파일만 임시 폴더에 복사해 실제 Chromium에 확장으로 로드한다.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+
+function shippedFiles() {
+  const build = fs.readFileSync(path.join(ROOT, 'build.sh'), 'utf8');
+  return build.match(/^FILES="(.+)"$/m)[1].split(' ');
+}
+
+async function launch() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanbook-'));
+  for (const f of shippedFiles()) fs.cpSync(path.join(ROOT, f), path.join(dir, f), { recursive: true });
+
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    viewport: { width: 1280, height: 1000 },
+    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
+  });
+  const popup = await context.newPage();
+  await popup.goto('chrome://extensions');
+  const id = await popup.evaluate(() => new Promise((resolve) => {
+    chrome.developerPrivate.getExtensionsInfo({}, (all) => resolve(all[0].id));
+  }));
+  await popup.goto(`chrome-extension://${id}/popup.html`);
+
+  return {
+    context,
+    popup,
+    setBlocked: (list) => popup.evaluate((l) => chrome.storage.sync.set({ blockedPublishers: l }), list),
+    getBlocked: () => popup.evaluate(async () => (await chrome.storage.sync.get('blockedPublishers')).blockedPublishers || []),
+    async close() {
+      await context.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+// 실제 서점 주소로 접속하되 응답만 fixture로 바꿔, manifest의 matches까지 함께 검증한다.
+async function openFixture(ext, url, fixture) {
+  const page = await ext.context.newPage();
+  await page.route('**/*', (route) => (route.request().isNavigationRequest()
+    ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(__dirname, 'fixtures', fixture), 'utf8') })
+    : route.abort()));
+  await page.goto(url);
+  return page;
+}
+
+const blockedIds = (page) => page.evaluate(() => [...document.querySelectorAll('.cleanbook-overlay')]
+  .map((o) => o.closest('[data-book]').dataset.book).sort());
+
+// fixture의 "sentinel" 책은 모든 테스트에서 차단된다. 이 책이 가려지면 필터가 한 바퀴 돌았다는 뜻이라
+// "차단되지 않았다"를 시간 대기 없이 판정할 수 있다.
+const SENTINEL = '센티널출판';
+async function blockedWith(ext, site, keywords) {
+  await ext.setBlocked([SENTINEL, ...keywords]);
+  const page = await openFixture(ext, site.url, site.fixture);
+  await page.locator('[data-book="sentinel"] .cleanbook-overlay').waitFor({ timeout: 10000 });
+  const ids = (await blockedIds(page)).filter((id) => id !== 'sentinel');
+  return { page, ids };
+}
+
+module.exports = { ROOT, SENTINEL, launch, shippedFiles, blockedWith, blockedIds };
