@@ -12,7 +12,8 @@ const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
 const SITE_CONFIG = {
   kyobo: {
-    targetSelector: '.prod_publish, .prod_author, .publish, .author, .prod_info, .prodDt_info, .prodDt_detail span',
+    // .prod_info는 제목 링크라서 넣지 않는다 (제목 오차단)
+    targetSelector: '.prod_publish, .prod_author, .publish, .author, .prodDt_info, .prodDt_detail span',
     color: '#474c98'
   },
   aladin: {
