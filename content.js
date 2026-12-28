@@ -103,6 +103,8 @@ browserAPI.storage.onChanged.addListener((changes, areaName) => {
     if (changes.blockedPublishers) blockedListCache = changes.blockedPublishers.newValue || [];
     if (changes.exactMatch) exactMatchMode = !!changes.exactMatch.newValue;
 
+    // 가림막을 모두 걷고 새 목록으로 다시 검사한다. 한 번에 처리되어 화면이 깜빡이지 않는다.
+    document.querySelectorAll('.cleanbook-overlay').forEach(removeOverlay);
     checkedSets = createCheckedSets();
     runCurrentSite();
 });
@@ -161,6 +163,14 @@ function blockSite(siteKey) {
     });
 }
 
+function removeOverlay(overlay) {
+    const element = overlay.parentElement;
+    overlay.remove();
+    if (element.tagName.toLowerCase() === 'tr') {
+        element.style.transform = '';
+    }
+}
+
 function blockItem(element, name, color) {
     if (element.querySelector('.cleanbook-overlay')) return;
 
@@ -216,10 +226,7 @@ function blockItem(element, name, color) {
     overlay.addEventListener('click', (e) => {
         e.stopPropagation();
         e.preventDefault();
-        overlay.remove();
-        if (element.tagName.toLowerCase() === 'tr') {
-            element.style.transform = '';
-        }
+        removeOverlay(overlay);
     });
 
     element.appendChild(overlay);
