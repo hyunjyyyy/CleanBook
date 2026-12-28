@@ -66,7 +66,7 @@ jobs:
       - run: node scripts/publish-chrome.js dist/*_chrome.zip
         env:
           CHROME_SERVICE_ACCOUNT_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_KEY }}
-          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_PUBLISHER_ID: ${{ secrets.STORE_ID }}
           CHROME_ITEM_ID: aimjhnflkobjkaiahlaidmpailejaoki
 
   firefox:

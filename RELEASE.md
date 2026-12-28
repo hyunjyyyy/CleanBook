@@ -27,14 +27,14 @@
 | 이름 | 값 |
 |---|---|
 | `CHROME_SERVICE_ACCOUNT_KEY` | 서비스 계정 JSON 키 파일의 전체 내용 |
-| `CHROME_PUBLISHER_ID` | 개발자 대시보드 > Publisher > Settings의 게시자 ID |
+| `STORE_ID` | 개발자 대시보드 > Publisher > Settings의 게시자 ID |
 | `AMO_API_KEY` | Mozilla API의 JWT issuer |
 | `AMO_API_SECRET` | Mozilla API의 JWT secret |
 
 ### 2. Chrome ([공식 문서](https://developer.chrome.com/docs/webstore/service-accounts))
 1. 게시에 쓰는 구글 계정에 2단계 인증을 켭니다.
 2. Google Cloud 프로젝트에서 Chrome Web Store API를 켭니다.
-3. 서비스 계정을 만들고(역할은 필요 없음) JSON 키를 발급받습니다.
+3. IAM 및 관리자 > 서비스 계정에서 계정을 만듭니다(역할은 필요 없음). 만든 계정을 눌러 키 > 키 추가 > 새 키 만들기 > JSON을 고르면 파일이 내려받아집니다. 이 파일은 다시 받을 수 없으니 잃어버리면 새 키를 만듭니다.
 4. 웹 스토어 개발자 대시보드의 Account에 서비스 계정 이메일을 등록합니다.
 
 ### 3. Firefox
