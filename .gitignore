@@ -19,3 +19,6 @@ package-lock.json
 
 # 배포파일
 dist/
+
+# 라이브 검증 증거
+evidence/
