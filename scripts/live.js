@@ -12,12 +12,25 @@ const out = path.join(ROOT, 'evidence');
 const SITES = {
   kyobo: { url: `https://search.kyobobook.co.kr/search?keyword=${q}`, item: '.prod_item', people: '.prod_author_info .author, .prod_publish .text' },
   aladin: { url: `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=All&SearchWord=${q}`, item: '.ss_book_box', people: 'a[href*="AuthorSearch"], a[href*="PublisherSearch"]' },
-  yes24: { url: `https://www.yes24.com/product/search?domain=ALL&query=${q}`, item: '#yesSchList > li', people: '.info_auth, .info_pub' },
+  // 검색 주소로 바로 들어가면 메인으로 돌려보내므로, 메인의 검색창에서 검색한다.
+  yes24: { url: 'https://www.yes24.com/main/default.aspx', open: searchYes24, item: '#yesSchList > li', people: '.info_auth, .info_pub' },
 };
+
+async function searchYes24(page) {
+  const box = page.locator('#query');
+  await page.waitForLoadState('load', { timeout: 15000 }).catch(() => {});
+  await box.click(); // 포커스를 받으면 검색창이 비워지므로 클릭한 뒤에 입력한다
+  await page.waitForTimeout(500);
+  await page.keyboard.type(keyword, { delay: 50 });
+  const moved = page.waitForURL(/product\/search/i, { timeout: 15000, waitUntil: 'domcontentloaded' });
+  await page.locator('.schBtn button').click();
+  await moved;
+}
 
 async function inspect(ext, name, site) {
   const page = await ext.context.newPage();
   await page.goto(site.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  if (site.open) await site.open(page);
   const found = await page.locator(site.item).first().waitFor({ state: 'attached', timeout: 10000 }).then(() => true, () => false);
   await page.waitForTimeout(3000);
   await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
@@ -31,7 +44,7 @@ async function inspect(ext, name, site) {
       expected: names.some((n) => n.toLowerCase().includes(kw)),
       blocked: !!el.querySelector('.cleanbook-overlay'),
     };
-  }), { ...site, kw: keyword.toLowerCase() });
+  }), { item: site.item, people: site.people, kw: keyword.toLowerCase() });
 
   if (!books.some((b) => b.names.length)) return { name, status: '판정 불가', reason: '저자/출판사 요소를 찾지 못함' };
   const wrong = books.filter((b) => b.blocked && !b.expected);
