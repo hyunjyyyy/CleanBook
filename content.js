@@ -41,6 +41,7 @@ const SITE_CONFIG = {
     // (.goods_auth, .goods_pub은 타일형 뷰 호환성을 위해 남김 - 제목은 포함 안 함)
     targetSelector: '.info_auth, .info_pub, .goods_auth, .goods_pub, .authPub a',
     containerSelectors: ['li', 'tr', '.goods_grp', 'div[class*="item"]'],
+    splitNames: splitYes24Names,
     color: '#0089FF'
   }
 };
@@ -69,12 +70,20 @@ let exactMatchMode = false;
 // 1글자 키워드는 거의 모든 페이지를 오차단하므로 매칭 대상에서 제외.
 const MIN_KEYWORD_LENGTH = 2;
 
-function findBlockedMatch(blockedList, cleanText) {
+// Yes24 메인과 분야별 목록은 "이두리,박세찌 저/최네찌 역 외 2명"처럼 한 덩어리로 표시한다.
+// 이름만 나눠서 돌려준다: ["이두리", "박세찌", "최네찌"]
+function splitYes24Names(text) {
+    const role = /\s+(?:공저|편저|원저|저|글그림|글|그림|공역|편역|역|편|감수|기획|사진|해설|엮음|옮김|지음)$/;
+    return text.replace(/\s외 \d+명.*$/, '').split(/[,/]/).map(part => part.trim().replace(role, ''));
+}
+
+function findBlockedMatch(blockedList, cleanText, splitNames) {
+    const names = splitNames ? [cleanText, ...splitNames(cleanText)] : [cleanText];
     return blockedList.find(blocked => {
         if (typeof blocked !== 'string') return false;
         const keyword = blocked.toLowerCase().trim();
         if (keyword.length < MIN_KEYWORD_LENGTH) return false;
-        return exactMatchMode ? cleanText === keyword : cleanText.includes(keyword);
+        return exactMatchMode ? names.includes(keyword) : cleanText.includes(keyword);
     });
 }
 
@@ -150,7 +159,7 @@ function blockSite(siteKey) {
         if (text.length < 1) return;
 
         const cleanText = text.replace(/\s+/g, ' ').toLowerCase();
-        const matchedKeyword = findBlockedMatch(blockedListCache, cleanText);
+        const matchedKeyword = findBlockedMatch(blockedListCache, cleanText, config.splitNames);
 
         if (matchedKeyword) {
             const container = findContainer(target, config.containerSelectors);
