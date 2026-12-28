@@ -84,3 +84,25 @@ test('팝업: 목록 검색은 일치하는 이름만 남기고 일치한 글자
   assert.deepEqual((await items().allTextContents()).sort(), ['ABC출판', 'a<b>북스'].sort());
   assert.deepEqual((await ext.popup.locator('#blockList b').allTextContents()).sort(), ['B', 'b']);
 });
+
+test('팝업: 한 글자 이름은 이유를 알리고 추가하지 않는다', async () => {
+  await ext.popup.fill('#publisherInput', '출');
+  await ext.popup.click('#addBtn');
+  assert.match(alerts[0], /2자 이상/);
+  assert.deepEqual(await ext.getBlocked(), []);
+});
+
+test('팝업: 한글 조합 중의 Enter로는 추가하지 않는다', async () => {
+  await ext.popup.fill('#publisherInput', '나쁜출판');
+  await ext.popup.evaluate(() => document.querySelector('#publisherInput')
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true })));
+  assert.equal(await ext.popup.inputValue('#publisherInput'), '나쁜출판');
+  assert.deepEqual(await ext.getBlocked(), []);
+});
+
+test('팝업: "정확히 일치" 설정이 저장되고 다시 열어도 유지된다', async () => {
+  await ext.popup.check('#exactMatchToggle');
+  await ext.popup.waitForFunction(async () => (await chrome.storage.sync.get('exactMatch')).exactMatch === true);
+  await ext.popup.reload();
+  await ext.popup.waitForFunction(() => document.querySelector('#exactMatchToggle').checked);
+});

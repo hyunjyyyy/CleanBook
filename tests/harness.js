@@ -32,6 +32,7 @@ async function launch() {
     context,
     popup,
     setBlocked: (list) => popup.evaluate((l) => chrome.storage.sync.set({ blockedPublishers: l }), list),
+    setExact: (on) => popup.evaluate((v) => chrome.storage.sync.set({ exactMatch: v }), on),
     getBlocked: () => popup.evaluate(async () => (await chrome.storage.sync.get('blockedPublishers')).blockedPublishers || []),
     async close() {
       await context.close();

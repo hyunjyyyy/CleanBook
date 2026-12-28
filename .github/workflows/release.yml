@@ -69,6 +69,21 @@ jobs:
           CHROME_PUBLISHER_ID: ${{ secrets.STORE_ID }}
           CHROME_ITEM_ID: aimjhnflkobjkaiahlaidmpailejaoki
 
+  github-release:
+    needs: [chrome, firefox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   firefox:
     needs: verify
     runs-on: ubuntu-latest

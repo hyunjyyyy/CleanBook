@@ -55,3 +55,8 @@ CleanBook은 Manifest V3를 사용하는 크로스 브라우저 확장 프로그
 1.  `about:debugging#/runtime/this-firefox` 페이지로 이동합니다.
 2.  **임시 부가 기능 로드...**를 클릭합니다.
 3.  프로젝트 루트에 있는 `manifest.json` 파일을 선택합니다.
+
+
+---
+
+스토어 자동 배포는 [RELEASE.md](RELEASE.md)를 참고하세요.

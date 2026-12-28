@@ -55,3 +55,8 @@ You can use the provided `build.sh` script to create ZIP files for both browsers
 1.  Go to `about:debugging#/runtime/this-firefox`.
 2.  Click **Load Temporary Add-on...**.
 3.  Select the `manifest.json` file in the project root.
+
+
+---
+
+For automated store releases, see [RELEASE.md](RELEASE.md) (Korean).

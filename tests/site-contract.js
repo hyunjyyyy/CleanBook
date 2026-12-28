@@ -40,7 +40,6 @@ module.exports = function siteContract(site) {
       const copy = source.cloneNode(true);
       copy.dataset.book = 'late';
       copy.querySelectorAll('.cleanbook-overlay').forEach((e) => e.remove());
-      copy.querySelectorAll('[data-checked]').forEach((e) => e.removeAttribute('data-checked'));
       source.parentElement.appendChild(copy);
     });
     await page.locator('[data-book="late"] .cleanbook-overlay').waitFor({ timeout: 10000 });
@@ -60,7 +59,6 @@ module.exports = function siteContract(site) {
       const copy = source.cloneNode(true);
       copy.dataset.book = 'markup';
       copy.querySelectorAll('.cleanbook-overlay').forEach((e) => e.remove());
-      copy.querySelectorAll('[data-checked]').forEach((e) => e.removeAttribute('data-checked'));
       const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) walker.currentNode.data = walker.currentNode.data.replace('나쁜출판', n);
       source.parentElement.appendChild(copy);
@@ -68,5 +66,28 @@ module.exports = function siteContract(site) {
     const overlay = page.locator('[data-book="markup"] .cleanbook-overlay');
     await overlay.waitFor({ timeout: 10000 });
     assert.ok((await overlay.textContent()).includes(name));
+  });
+
+  test(`${site.name}: "정확히 일치"를 켜면 이름이 완전히 같은 책만 가린다`, async () => {
+    await ext.setExact(true);
+    try {
+      const part = await blockedWith(ext, site, ['나쁜', 'gem']);
+      assert.deepEqual(part.ids, []);
+      const full = await blockedWith(ext, site, ['나쁜출판', 'gemini']);
+      assert.deepEqual(full.ids, ['bad-author', 'bad-publisher']);
+    } finally {
+      await ext.setExact(false);
+    }
+  });
+
+  test(`${site.name}: 한 글자 이름은 무시한다`, async () => {
+    const { ids } = await blockedWith(ext, site, ['출']);
+    assert.deepEqual(ids, []);
+  });
+
+  test(`${site.name}: 목록에 추가하면 새로고침 없이 바로 가린다`, async () => {
+    const { page } = await blockedWith(ext, site, []);
+    await ext.setBlocked(['나쁜출판']);
+    await page.locator('[data-book="bad-publisher"] .cleanbook-overlay').waitFor({ timeout: 10000 });
   });
 };
