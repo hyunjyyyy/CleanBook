@@ -1,7 +1,7 @@
 // 세 서점이 똑같이 지켜야 하는 동작. 서점별 테스트 파일은 url/fixture만 넘긴다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, blockedWith, blockedIds } = require('./harness');
+const { SENTINEL, launch, blockedWith, blockedIds } = require('./harness');
 
 module.exports = function siteContract(site) {
   let ext;
@@ -89,5 +89,30 @@ module.exports = function siteContract(site) {
     const { page } = await blockedWith(ext, site, []);
     await ext.setBlocked(['나쁜출판']);
     await page.locator('[data-book="bad-publisher"] .cleanbook-overlay').waitFor({ timeout: 10000 });
+  });
+
+  const waitForIds = (page, ids) => page.waitForFunction((want) => {
+    const now = [...document.querySelectorAll('.cleanbook-overlay')].map((o) => o.closest('[data-book]').dataset.book);
+    return now.sort().join() === want;
+  }, [...ids].sort().join(), { timeout: 5000 });
+
+  test(`${site.name}: 목록에서 지우면 새로고침 없이 그 책만 다시 보인다`, async () => {
+    const { page } = await blockedWith(ext, site, ['나쁜출판']);
+    await ext.setBlocked([SENTINEL]);
+    await waitForIds(page, ['sentinel']);
+    await ext.setBlocked([]);
+    await waitForIds(page, []);
+  });
+
+  test(`${site.name}: "정확히 일치"를 켜고 끄면 새로고침 없이 반영된다`, async () => {
+    const { page } = await blockedWith(ext, site, ['나쁜']);
+    try {
+      await ext.setExact(true);
+      await waitForIds(page, ['sentinel']);
+      await ext.setExact(false);
+      await waitForIds(page, ['bad-publisher', 'sentinel']);
+    } finally {
+      await ext.setExact(false);
+    }
   });
 };
