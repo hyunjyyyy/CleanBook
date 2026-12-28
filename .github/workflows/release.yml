@@ -16,7 +16,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: 태그가 manifest 버전과 같고 main에 있는지 확인
@@ -36,14 +36,14 @@ jobs:
           if [ "$ok" != "true" ]; then
             echo "::error::store 환경에 Required reviewers가 없어 승인 없이 배포될 수 있습니다 (RELEASE.md 참고)"; exit 1
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: npm install --no-package-lock
       - run: npx playwright install --with-deps chromium
       - run: npm run verify
       - run: ./build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: dist/*.zip
@@ -55,11 +55,11 @@ jobs:
     timeout-minutes: 15
     environment: store
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist
@@ -76,13 +76,21 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+      # 웹의 "Publish release"로 태그를 만들면 Release가 이미 있으므로 zip만 붙인다
+      - name: GitHub Release에 zip 첨부
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --generate-notes
+          fi
 
   firefox:
     needs: verify
@@ -90,10 +98,10 @@ jobs:
     timeout-minutes: 15
     environment: store
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist

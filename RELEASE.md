@@ -6,7 +6,7 @@
 
 1. `manifest.json`의 `version`을 올려 main에 합칩니다.
 2. `npm run live`로 실제 서점을 확인하고, Firefox에서도 한 번 써 봅니다. 자동 검증은 Chromium에서만 돌아갑니다.
-3. main의 그 커밋에 같은 버전의 태그를 올립니다.
+3. main의 그 커밋에 같은 버전의 태그를 올립니다. 웹에서는 Releases > Draft a new release에서 새 태그(`v1.5`)와 대상 `main`을 고르고 **Publish release**를 누르면 됩니다. 터미널에서는 다음과 같습니다.
    ```bash
    git tag v1.5
    ```
@@ -19,7 +19,7 @@
 
 Chrome은 이전 버전이 아직 심사 중이면 새 업로드를 거절할 수 있습니다. 심사가 끝난 뒤 다시 시도하거나 대시보드에서 기존 제출을 취소합니다.
 
-두 스토어에 모두 제출되면 zip이 첨부된 GitHub Release가 만들어집니다.
+두 스토어에 모두 제출되면 GitHub Release에 zip이 첨부됩니다. Release가 없으면 새로 만듭니다.
 
 ## 처음 한 번만 할 일
 
@@ -43,5 +43,7 @@ Chrome은 이전 버전이 아직 심사 중이면 새 업로드를 거절할 �
 
 ### 3. Firefox
 [Mozilla API 키 페이지](https://addons.mozilla.org/developers/addon/api/key/)에서 키를 발급받습니다.
+
+`Unknown JWT iss` 같은 인증 오류가 나면 붙여넣은 값 끝에 줄바꿈이 들어갔는지 먼저 확인합니다.
 
 키는 저장소에 커밋하지 말고, GitHub에 넣은 뒤 내려받은 JSON 파일은 지웁니다.
