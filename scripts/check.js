@@ -23,6 +23,12 @@ for (const host of hosts.map((h) => h.split('*.')[1].split('/')[0])) {
   if (!read('PRIVACY.md').includes(host)) errors.push(`PRIVACY.md: 접근하는 사이트 ${host}가 빠져 있다.`);
 }
 
+// Firefox 121 이하는 data_collection_permissions를 몰라 설치를 거부한다. 128부터 동작을 확인했다(npm run firefox).
+const { gecko } = manifest.browser_specific_settings;
+if (gecko.data_collection_permissions && !(parseInt(gecko.strict_min_version, 10) >= 128)) {
+  errors.push('manifest.json: strict_min_version은 128.0 이상이어야 한다. 더 낮추려면 그 버전에서 FIREFOX_BIN으로 npm run firefox를 통과시킨다.');
+}
+
 // 2. manifest가 쓰는 파일은 실제로 있고 배포 zip에 들어가야 한다.
 const used = [manifest.action.default_popup, ...Object.values(manifest.icons),
   ...Object.values(manifest.action.default_icon), ...manifest.content_scripts.flatMap((c) => c.js)];
