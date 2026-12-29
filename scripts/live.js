@@ -27,6 +27,62 @@ async function searchYes24(page) {
   await moved;
 }
 
+// 교보 목록 페이지. 페이지에 나온 저자와 출판사를 골라 차단하고, 화면 좌표로 저자 줄과 표지가 덮였는지 본다.
+const LISTS = {
+  'kyobo-best': 'https://store.kyobobook.co.kr/bestseller/online/weekly',
+  'kyobo-new': 'https://store.kyobobook.co.kr/new/md/domestic',
+  'kyobo-category': 'https://store.kyobobook.co.kr/category/domestic/33/home',
+};
+
+const readLines = (page, names) => page.evaluate((kws) => {
+  const text = (e) => e.innerText.replace(/\s+/g, ' ').trim();
+  const rect = (e) => e.getBoundingClientRect();
+  const lines = [...document.querySelectorAll('div, span')].filter((e) => e.offsetWidth && !e.closest('a, .cleanbook-overlay')
+    && /^[^·]+ · [^·]+( · [\d.]+)?$/.test(text(e)) && !/리뷰/.test(text(e))
+    && ![...e.children].some((c) => / · /.test(text(c))));
+  const overlays = [...document.querySelectorAll('.cleanbook-overlay')].map(rect);
+  const inside = (o, b) => o.left <= b.left + 4 && o.top <= b.top + 4 && o.right >= b.right - 4 && o.bottom >= b.bottom - 4;
+  return lines.map((line) => {
+    let card = line;
+    while (card && !card.querySelector('a[href*="/detail/"] img')) card = card.parentElement;
+    const cover = card && card.querySelector('a[href*="/detail/"] img').closest('a');
+    const over = overlays.filter((o) => inside(o, rect(line)));
+    const who = text(line).split(' · ').slice(0, 2).map((n) => n.replace(/ 외$/, ''));
+    return { text: text(line), names: who, expected: who.some((n) => kws.some((k) => n.toLowerCase().includes(k.toLowerCase()))),
+      blocked: over.length > 0, covered: !!cover && over.some((o) => inside(o, rect(cover))) };
+  });
+}, names);
+
+function judge(name, books, extra) {
+  const wrong = books.filter((b) => b.blocked && !b.expected);
+  const missed = books.filter((b) => !b.blocked && b.expected);
+  const partial = books.filter((b) => b.blocked && !b.covered);
+  return { name, status: wrong.length || missed.length || partial.length ? '실패' : '통과', total: books.length, blocked: books.filter((b) => b.blocked).length, wrong, missed, partial, ...extra };
+}
+
+async function openList(ext, name, url) {
+  const page = await ext.context.newPage();
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.locator('a[href*="/detail/"] img').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(3000);
+  return { name, page, lines: await readLines(page, []) };
+}
+
+async function inspectLists(ext) {
+  const opened = await Promise.all(Object.entries(LISTS).map(([name, url]) => openList(ext, name, url)
+    .catch((e) => ({ name, reason: e.message.split('\n')[0] }))));
+  const picks = [...new Set(opened.flatMap(({ lines }) => (lines && lines.length ? [lines[0].names[0], lines[Math.floor(lines.length / 2)].names[1]] : [])))];
+  await ext.setBlocked(picks);
+  return Promise.all(opened.map(async ({ name, page, lines, reason }) => {
+    if (!lines || !lines.length) return { name, status: '판정 불가', reason: reason || '저자 줄을 찾지 못함' };
+    await page.bringToFront();
+    await page.waitForTimeout(1500);
+    const books = await readLines(page, picks);
+    await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
+    return judge(name, books, { picks });
+  }));
+}
+
 async function inspect(ext, name, site) {
   const page = await ext.context.newPage();
   await page.goto(site.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -48,10 +104,7 @@ async function inspect(ext, name, site) {
   }), { item: site.item, people: site.people, kw: keyword.toLowerCase() });
 
   if (!books.some((b) => b.names.length)) return { name, status: '판정 불가', reason: '저자/출판사 요소를 찾지 못함' };
-  const wrong = books.filter((b) => b.blocked && !b.expected);
-  const missed = books.filter((b) => !b.blocked && b.expected);
-  const partial = books.filter((b) => b.blocked && !b.covered);
-  return { name, status: wrong.length || missed.length || partial.length ? '실패' : '통과', total: books.length, blocked: books.filter((b) => b.blocked).length, wrong, missed, partial };
+  return judge(name, books);
 }
 
 (async () => {
@@ -61,6 +114,7 @@ async function inspect(ext, name, site) {
     await ext.setBlocked([keyword]);
     const results = await Promise.all(Object.entries(SITES).map(([name, site]) => inspect(ext, name, site)
       .catch((e) => ({ name, status: '판정 불가', reason: e.message.split('\n')[0] }))));
+    results.push(...await inspectLists(ext));
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ keyword, at: new Date().toISOString(), results }, null, 2));
     for (const r of results) {
       console.log(`${r.name}: ${r.status} ${r.reason || `(책 ${r.total}, 차단 ${r.blocked}, 오차단 ${r.wrong.length}, 누락 ${r.missed.length}, 일부만 가림 ${r.partial.length})`}`);

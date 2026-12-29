@@ -30,6 +30,19 @@ module.exports = function siteContract(site) {
     assert.deepEqual(await uncovered(page), []);
   });
 
+  test(`${site.name}: 가림막이 서점의 고정 메뉴를 덮지 않는다`, async () => {
+    const { page } = await blockedWith(ext, site, ['나쁜출판']);
+    const top = await page.evaluate(() => {
+      const menu = document.createElement('div');
+      menu.id = 'menu';
+      menu.style.cssText = 'position:fixed;inset:0;z-index:10';
+      document.body.prepend(menu);
+      const box = document.querySelector('[data-book="bad-publisher"] .cleanbook-overlay').getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2).id;
+    });
+    assert.equal(top, 'menu');
+  });
+
   test(`${site.name}: 가림막을 클릭하면 이동 없이 그 책만 보인다`, async () => {
     const { page } = await blockedWith(ext, site, ['나쁜출판']);
     const before = page.url();
