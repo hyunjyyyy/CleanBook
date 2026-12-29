@@ -42,7 +42,7 @@ async function launch() {
 }
 
 // 실제 서점 주소로 접속하되 응답만 fixture로 바꿔, manifest의 matches까지 함께 검증한다.
-async function openFixture(ext, url, fixture) {
+async function openFixture(ext, { url, fixture }) {
   const page = await ext.context.newPage();
   await page.route('**/*', (route) => (route.request().isNavigationRequest()
     ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(__dirname, 'fixtures', fixture), 'utf8') })
@@ -66,10 +66,10 @@ const uncovered = (page) => page.evaluate(() => [...document.querySelectorAll('.
 const SENTINEL = '센티널출판';
 async function blockedWith(ext, site, keywords) {
   await ext.setBlocked([SENTINEL, ...keywords]);
-  const page = await openFixture(ext, site.url, site.fixture);
+  const page = await openFixture(ext, site);
   await page.locator('[data-book="sentinel"] .cleanbook-overlay').waitFor({ timeout: 10000 });
   const ids = (await blockedIds(page)).filter((id) => id !== 'sentinel');
   return { page, ids };
 }
 
-module.exports = { ROOT, SENTINEL, launch, shippedFiles, blockedWith, blockedIds, uncovered };
+module.exports = { ROOT, SENTINEL, launch, shippedFiles, openFixture, blockedWith, blockedIds, uncovered };

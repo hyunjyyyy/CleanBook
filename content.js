@@ -10,6 +10,8 @@ const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
 log(`[CleanBook] v${browserAPI.runtime.getManifest().version} 로드됨`);
 
+const KYOBO_LIST_LINE = 'div.line-clamp-2.break-all, span.line-clamp-1.cursor-default';
+
 const SITE_CONFIG = {
   kyobo: {
     hostname: 'kyobobook.co.kr',
@@ -20,10 +22,14 @@ const SITE_CONFIG = {
     // 상세페이지 리뉴얼로 더 이상 매칭되는 요소가 없어(0건) 그대로 둠 —
     // 상세페이지용 셀렉터는 별도로 재설계 필요.
     // .prod_publish에는 출간일도 들어 있어 출판사 이름(.text)만 본다.
-    targetSelector: '.prod_publish .text, .prod_author, .publish, .author, .prodDt_info, .prodDt_detail span',
+    // 뒤의 두 개는 베스트셀러/신상품/분야별 페이지의 "저자 · 출판사" 줄. 의미 있는 클래스가 없어 모양 클래스로 찾는다.
+    targetSelector: '.prod_publish .text, .prod_author, .publish, .author, .prodDt_info, .prodDt_detail span, '
+      + KYOBO_LIST_LINE,
     containerSelectors: ['.prod_item', '.prod_row', '.prod_area', 'li', '.prodDt_detail'],
     // .prodDt_detail은 책 카드 자체가 아니라 그 안의 상세 영역이라, 부모로 한 번 더 올라가야 함.
     resolveContainer: (container) => container.classList.contains('prodDt_detail') ? container.parentElement : container,
+    findCard: findKyoboCard,
+    splitNames: splitKyoboNames,
     color: '#474c98'
   },
   aladin: {
@@ -71,19 +77,27 @@ let exactMatchMode = false;
 const MIN_KEYWORD_LENGTH = 2;
 
 // Yes24 메인과 분야별 목록은 "이두리,박세찌 저/최네찌 역 외 2명"처럼 한 덩어리로 표시한다.
-// 이름만 나눠서 돌려준다: ["이두리", "박세찌", "최네찌"]
+// 원래 글자와 함께 이름을 나눠서 돌려준다: ["이두리", "박세찌", "최네찌"]
 function splitYes24Names(text) {
     const role = /\s+(?:공저|편저|원저|저|글그림|글|그림|공역|편역|역|편|감수|기획|사진|해설|엮음|옮김|지음)$/;
-    return text.replace(/\s외 \d+명.*$/, '').split(/[,/]/).map(part => part.trim().replace(role, ''));
+    const names = text.replace(/\s외 \d+명.*$/, '').split(/[,/]/).map(part => part.trim().replace(role, ''));
+    return [text, ...names];
+}
+
+// 교보 목록 페이지의 "정재승 외 · 어크로스 · 2026.10.15"에서 이름만: ["정재승", "어크로스"]
+function splitKyoboNames(text) {
+    return text.split(' · ')
+        .filter(part => !/^\d{4}\.\d{2}\.\d{2}$/.test(part))
+        .map(part => part.replace(/ 외$/, ''));
 }
 
 function findBlockedMatch(blockedList, cleanText, splitNames) {
-    const names = splitNames ? [cleanText, ...splitNames(cleanText)] : [cleanText];
+    const names = splitNames ? splitNames(cleanText) : [cleanText];
     return blockedList.find(blocked => {
         if (typeof blocked !== 'string') return false;
         const keyword = blocked.toLowerCase().trim();
         if (keyword.length < MIN_KEYWORD_LENGTH) return false;
-        return exactMatchMode ? names.includes(keyword) : cleanText.includes(keyword);
+        return exactMatchMode ? names.includes(keyword) : names.some(name => name.includes(keyword));
     });
 }
 
@@ -139,12 +153,20 @@ function runSite(siteKey) {
     if (blockedListCache.length > 0) blockSite(siteKey);
 }
 
-function findContainer(target, containerSelectors) {
-    for (const selector of containerSelectors) {
+// 교보 카드에는 이름 있는 클래스가 없어, 저자 줄에서 올라가며 표지 링크를 함께 가진 첫 요소를 찾는다.
+// 저자 줄이 둘 이상이면 여러 책을 묶은 영역이므로 포기한다.
+function findKyoboCard(target) {
+    let card = target.parentElement;
+    while (card && !card.querySelector('a[href*="/detail/"] > div')) card = card.parentElement;
+    return card && card.querySelectorAll(KYOBO_LIST_LINE).length === 1 ? card : null;
+}
+
+function findContainer(target, config) {
+    for (const selector of config.containerSelectors) {
         const container = target.closest(selector);
         if (container) return container;
     }
-    return null;
+    return config.findCard ? config.findCard(target) : null;
 }
 
 function blockSite(siteKey) {
@@ -162,7 +184,7 @@ function blockSite(siteKey) {
         const matchedKeyword = findBlockedMatch(blockedListCache, cleanText, config.splitNames);
 
         if (matchedKeyword) {
-            const container = findContainer(target, config.containerSelectors);
+            const container = findContainer(target, config);
             if (container) {
                 const finalContainer = config.resolveContainer ? config.resolveContainer(container) : container;
                 blockItem(finalContainer, matchedKeyword, config.color);
