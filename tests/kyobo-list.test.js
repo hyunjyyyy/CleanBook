@@ -1,4 +1,4 @@
-// 교보 베스트셀러, 신상품, 분야별 페이지. 저자와 출판사가 "저자 외 · 출판사 · 날짜" 한 줄로 나온다.
+// 교보 베스트셀러, 신상품, 분야별 페이지와 상세 페이지의 추천 목록. 저자와 출판사가 "저자 외 · 출판사 · 날짜" 한 줄로 나온다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { SENTINEL, launch, openFixture, blockedIds, uncovered } = require('./harness');
@@ -7,11 +7,14 @@ let ext;
 before(async () => { ext = await launch(); });
 after(async () => { await ext?.close(); });
 
-async function blocked(names, exact = false) {
+const LIST = { url: 'https://store.kyobobook.co.kr/bestseller/online/weekly', fixture: 'kyobo-list.html', first: 'card-sentinel' };
+const DETAIL = { url: 'https://product.kyobobook.co.kr/detail/S0', fixture: 'kyobo-detail.html', first: 'sentinel' };
+
+async function blocked(names, exact = false, site = LIST) {
   await ext.setExact(exact);
   await ext.setBlocked([SENTINEL, ...names]);
-  const page = await openFixture(ext, { url: 'https://store.kyobobook.co.kr/bestseller/online/weekly', fixture: 'kyobo-list.html' });
-  await page.locator('[data-book="card-sentinel"] .cleanbook-overlay').waitFor({ timeout: 5000 });
+  const page = await openFixture(ext, site);
+  await page.locator(`[data-book="${site.first}"] .cleanbook-overlay`).waitFor({ timeout: 5000 });
   assert.deepEqual(await uncovered(page), []);
   return (await blockedIds(page)).filter((id) => !id.endsWith('sentinel'));
 }
@@ -34,4 +37,15 @@ test('교보 목록: "정확히 일치"는 저자와 출판사를 나눠 비교�
 
 test('교보 목록: 책 하나를 구분하지 못하면 여러 책을 통째로 가리지 않는다', async () => {
   assert.deepEqual(await blocked(['무명출판']), []);
+});
+
+// 상세 페이지에서는 추천 목록만 가린다. 직접 찾아 들어온 책과 상품이 아닌 콘텐츠(인터뷰)는 그대로 둔다.
+test('교보 상세: 추천 목록의 책만 가리고 지금 보는 책과 인터뷰는 그대로 둔다', async () => {
+  assert.deepEqual(await blocked(['나쁜출판'], false, DETAIL), ['best-publisher']);
+  assert.deepEqual(await blocked(['김저자'], false, DETAIL), ['ai-co-author', 'best-author']);
+});
+
+test('교보 상세: "정확히 일치"는 공저자를 나눠 비교한다', async () => {
+  assert.deepEqual(await blocked(['김저자'], true, DETAIL), ['ai-co-author', 'best-author']);
+  assert.deepEqual(await blocked(['데이비드 J. 리버만'], true, DETAIL), ['ai-initial']);
 });
