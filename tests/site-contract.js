@@ -141,6 +141,9 @@ module.exports = function siteContract(site) {
     await page.locator('#cleanbook-quick .name', { hasText: '나쁜출판' }).click();
     await waitForIds(page, ['bad-publisher']);
     assert.deepEqual(await ext.getBlocked(), ['나쁜출판']);
+    // 메뉴가 닫히면 마우스 아래에 있던 다음 책의 버튼이 뜰 수 있으므로, 가려진 책 위로 옮겨서 본다.
+    await page.locator('#cleanbook-quick .name').first().waitFor({ state: 'hidden' });
+    await page.locator('[data-book="bad-publisher"]').hover();
     await page.locator('#cleanbook-quick .open').waitFor({ state: 'hidden' });
     assert.equal(page.url(), site.url);
   });
