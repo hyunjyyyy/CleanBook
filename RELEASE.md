@@ -5,7 +5,7 @@
 ## 매번 할 일
 
 1. `manifest.json`의 `version`을 올려 main에 합칩니다.
-2. `npm run live`로 실제 서점을 확인하고, Firefox에서도 한 번 써 봅니다. 자동 검증은 Chromium에서만 돌아갑니다.
+2. `npm run live`로 실제 서점을, `npm run firefox`로 Firefox 동작을 확인합니다. 태그를 올릴 때의 자동 검증은 Chromium에서만 돌아갑니다.
 3. main의 그 커밋에 같은 버전의 태그를 올립니다. 웹에서는 Releases > Draft a new release에서 새 태그(`v1.5`)와 대상 `main`을 고르고 **Publish release**를 누르면 됩니다. 터미널에서는 다음과 같습니다.
    ```bash
    git tag v1.5
