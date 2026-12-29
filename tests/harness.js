@@ -72,4 +72,11 @@ async function blockedWith(ext, site, keywords) {
   return { page, ids };
 }
 
-module.exports = { ROOT, SENTINEL, launch, shippedFiles, openFixture, blockedWith, blockedIds, uncovered };
+// 책에 마우스를 올려 "차단" 메뉴를 열고, 고를 수 있는 이름을 돌려준다.
+async function openBlockMenu(page, id) {
+  await page.locator(`[data-book="${id}"]`).hover();
+  await page.locator('#cleanbook-quick .open').click();
+  return page.locator('#cleanbook-quick .name').allTextContents();
+}
+
+module.exports = { ROOT, openBlockMenu, SENTINEL, launch, shippedFiles, openFixture, blockedWith, blockedIds, uncovered };

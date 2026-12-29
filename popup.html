@@ -15,7 +15,7 @@
         }
 
         .input-group { display: flex; gap: 5px; margin-bottom: 10px; }
-        .input-group input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; outline: none; }
+        .input-group input { flex: 1; min-width: 0; padding: 8px; border: 1px solid #ccc; border-radius: 4px; outline: none; }
         .input-group input:focus { border-color: #474c98; }
 
         button#addBtn {
@@ -86,7 +86,7 @@
   <h3>📚 CleanBook 설정</h3>
 
   <div class="input-group">
-    <input type="text" id="publisherInput" placeholder="출판사명 또는 저자명 입력">
+    <input type="text" id="publisherInput" placeholder="출판사, 저자 (쉼표로 여러 개)">
     <button id="addBtn">추가</button>
   </div>
 
