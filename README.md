@@ -1,9 +1,9 @@
 # 📚 CleanBook
 
-**CleanBook**은 교보문고, 알라딘, Yes24에서 원치 않는 출판사나 저자의 책을 검색 결과와 리스트에서 가려주는 Chrome / FireFox 확장 프로그램입니다.
+**CleanBook**은 교보문고, 알라딘, Yes24에서 원치 않는 출판사나 저자의 책을 검색 결과와 리스트에서 가려주는 Chrome / Firefox 확장 프로그램입니다.
 
 👉 **[Chrome 웹 스토어 바로가기](https://chromewebstore.google.com/detail/aimjhnflkobjkaiahlaidmpailejaoki?utm_source=item-share-cb)**
-👉 **[FireFox 웹 스토어 바로가기](https://addons.mozilla.org/addon/cleanbook-출판사-필터/)**
+👉 **[Firefox Add-ons 바로가기](https://addons.mozilla.org/addon/cleanbook-출판사-필터/)**
 
 <br>
 
@@ -30,18 +30,31 @@
 | <img src="images/yes24_before.png" width="100%"> | <img src="images/yes24_after.png" width="100%"> |
 
 ### 2. 관리자 팝업 (Popup UI)
-차단 키워드를 손쉽게 추가/삭제하고, 데이터를 백업할 수 있습니다.
+차단할 이름을 추가/삭제/검색하고, 일치 방식을 고르고, 목록을 백업할 수 있습니다.
 
-<img src="images/popup_ui.png" width="200">
+<img src="images/popup_ui.png" width="310">
 
 <br>
 
 ## 📌 주요 기능
 
-* **국내 3대 서점 지원:** 교보문고(eBook 포함), 알라딘(저자 검색 포함), Yes24 완벽 지원
-* **오차단 방지:** 단순 텍스트 매칭이 아닌 DOM 구조 분석 및 URL 추적(`PublisherSearch` 등)을 통한 정밀 타겟팅
-* **가림막 UI:** 아예 삭제하는 대신 '차단됨' 가림막을 씌워, 필요시 클릭하여 내용을 확인할 수 있는 제어권 제공
-* **데이터 관리:** JSON 파일 형식의 설정 백업 및 복구 기능 지원
+* **국내 3대 서점 지원:** 아래 [지원 범위](#지원-범위) 참고
+* **오차단 방지:** 제목이나 소개글은 보지 않고 저자/출판사 영역만 검사
+* **정확히 일치 옵션:** 기본은 이름의 일부만 같아도 차단하며, 켜면 이름 전체가 같을 때만 차단 (영문 대소문자는 구분하지 않음)
+* **가림막 UI:** 아예 삭제하는 대신 가림막을 씌워, 클릭하면 그 책의 내용을 확인할 수 있음
+* **바로 반영:** 차단 목록이나 설정을 바꾸면 열려 있는 서점 페이지에 새로고침 없이 적용
+* **백업과 복구:** 차단 목록을 JSON 파일로 저장하고, 복구할 때는 기존 목록에 합침
+* **개인정보 보호:** 외부 서버로 데이터를 보내지 않으며, 목록과 설정은 브라우저 동기화 저장소에만 저장 ([개인정보처리방침](PRIVACY.md))
+
+### 지원 범위
+
+| 서점 | 차단하는 곳 |
+| :--- | :--- |
+| 교보문고 | 검색 결과(eBook 포함), 베스트셀러\*, 신상품\*, 분야별 페이지\*, 상세 페이지의 추천 목록\* |
+| 알라딘 | 검색 결과(저자 검색 포함) |
+| Yes24 | 검색 결과, 메인(상단 배너 포함), 분야별 목록 |
+
+\* v1.5.1 다음 버전부터 지원합니다. 교보문고 상세 페이지에서 지금 보고 있는 책은 가리지 않습니다.
 
 <br>
 
@@ -62,10 +75,33 @@
 
 ## 🛠 설치 및 사용 방법
 
-1.  **설치:** [Chrome 웹 스토어](https://chromewebstore.google.com/detail/aimjhnflkobjkaiahlaidmpailejaoki?utm_source=item-share-cb)에서 'Chrome에 추가' 버튼 클릭
+1.  **설치:** [Chrome 웹 스토어](https://chromewebstore.google.com/detail/aimjhnflkobjkaiahlaidmpailejaoki?utm_source=item-share-cb) 또는 [Firefox Add-ons](https://addons.mozilla.org/addon/cleanbook-출판사-필터/)에서 추가
 2.  **설정:** 브라우저 우측 상단 🧩 아이콘 클릭 → CleanBook 실행
-3.  **등록:** 차단하고 싶은 **출판사명** 또는 **저자명** 입력 후 엔터
-4.  **확인:** 서점 사이트 새로고침 시 즉시 적용
+3.  **등록:** 차단하고 싶은 **출판사명** 또는 **저자명**을 2글자 이상 입력 후 엔터
+4.  **확인:** 서점 페이지에 바로 적용됩니다. 설치 전에 열어 둔 페이지는 한 번 새로고침해 주세요.
+
+<br>
+
+## 🧪 개발
+
+런타임 의존성과 빌드 단계가 없어, 저장소 폴더를 브라우저에 그대로 로드할 수 있습니다. 테스트에는 Node.js 22와 Playwright를 사용합니다.
+
+```bash
+npm install
+```
+```bash
+npx playwright install chromium
+```
+
+| 명령 | 하는 일 |
+| :--- | :--- |
+| `npm run verify` | 정적 규칙 검사와 테스트. 배포 파일을 실제 Chromium에 로드해 확인 |
+| `npm run live -- <키워드>` | 실제 서점에서 차단 결과를 확인하고 `evidence/`에 기록 |
+| `./build.sh` | 스토어용 ZIP을 `dist/`에 생성 |
+
+* 로컬 설치와 패키징: [BUILD_ko.md](BUILD_ko.md) ([English](BUILD.md))
+* 스토어 배포: [RELEASE.md](RELEASE.md)
+* 버그 제보와 제안: [Issues](https://github.com/hyunjyyyy/CleanBook/issues)
 
 <br>
 
