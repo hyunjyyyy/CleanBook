@@ -106,3 +106,44 @@ test('팝업: "정확히 일치" 설정이 저장되고 다시 열어도 유지�
   await ext.popup.reload();
   await ext.popup.waitForFunction(() => document.querySelector('#exactMatchToggle').checked);
 });
+
+test('팝업: 쉼표로 나눠 여러 이름을 한 번에 추가한다', async () => {
+  await ext.setBlocked(['가출판']);
+  await ext.popup.fill('#publisherInput', ' 나출판, 가출판,,다출판 ,나출판');
+  await ext.popup.click('#addBtn');
+  await ext.popup.waitForFunction(() => document.querySelector('#publisherInput').value === '');
+  assert.deepEqual(await ext.getBlocked(), ['가출판', '나출판', '다출판']);
+  assert.deepEqual(alerts, []);
+});
+
+test('팝업: 여러 줄을 붙여넣으면 줄마다 다른 이름으로 추가한다', async () => {
+  await ext.popup.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '가출판\r\n나출판\n\n다출판\n');
+    document.querySelector('#publisherInput')
+      .dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  assert.equal(await ext.popup.inputValue('#publisherInput'), '가출판, 나출판, 다출판');
+  await ext.popup.click('#addBtn');
+  await ext.popup.waitForFunction(() => document.querySelector('#publisherInput').value === '');
+  assert.deepEqual(await ext.getBlocked(), ['가출판', '나출판', '다출판']);
+});
+
+test('팝업: 여러 이름 중 한 글자만 추가하지 않고 입력칸에 남긴다', async () => {
+  await ext.popup.fill('#publisherInput', '가출판, 출, 나출판');
+  await ext.popup.click('#addBtn');
+  await ext.popup.waitForFunction(() => document.querySelector('#publisherInput').value === '출');
+  assert.match(alerts[0], /2자 이상/);
+  assert.deepEqual(await ext.getBlocked(), ['가출판', '나출판']);
+});
+
+test('팝업: 저장 한도를 넘으면 알리고 입력과 기존 목록을 지킨다', async () => {
+  await ext.setBlocked(['가출판']);
+  const many = Array.from({ length: 900 }, (_, i) => `긴이름출판사${i}`).join(',');
+  await ext.popup.fill('#publisherInput', many);
+  const dialog = ext.popup.waitForEvent('dialog');
+  await ext.popup.click('#addBtn');
+  assert.match((await dialog).message(), /저장하지 못했습니다/);
+  assert.equal(await ext.popup.inputValue('#publisherInput'), many);
+  assert.deepEqual(await ext.getBlocked(), ['가출판']);
+});

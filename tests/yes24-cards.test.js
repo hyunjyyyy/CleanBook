@@ -1,7 +1,7 @@
 // Yes24 메인과 분야별 목록은 저자를 "이두리,박세찌 공저", "A 저/B 역"처럼 한 덩어리로 표시한다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, blockedWith, uncovered } = require('./harness');
+const { launch, blockedWith, uncovered, openBlockMenu } = require('./harness');
 
 const site = { url: 'https://www.yes24.com/main/default.aspx', fixture: 'yes24-cards.html' };
 let ext;
@@ -37,4 +37,20 @@ test('Yes24 카드: 상단 배너에서도 표지까지 가린다', async () => 
   const { page, ids } = await blockedWith(ext, site, ['한여덟']);
   assert.deepEqual(ids, ['banner']);
   assert.deepEqual(await uncovered(page), []);
+});
+
+test('Yes24 카드: 차단 메뉴에는 역할과 "외 N명"을 뺀 이름만 나온다', async () => {
+  const { page } = await blockedWith(ext, site, []);
+  const menus = {};
+  for (const id of ['many', 'roles', 'etal', 'norole', 'role-publisher']) {
+    menus[id] = await openBlockMenu(page, id);
+    await page.keyboard.press('Escape');
+  }
+  assert.deepEqual(menus, {
+    many: ['이두리', '박세찌', '가나출판'],
+    roles: ['제인 도(Jane Doe)', '최네찌', '가나출판'],
+    etal: ['정다서', '강여서', '가나출판'],
+    norole: ['나라 편집부', '가나출판'],
+    'role-publisher': ['서아홉', '마바 기획'], // 출판사 이름의 "기획"은 역할이 아니다
+  });
 });

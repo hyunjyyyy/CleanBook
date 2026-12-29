@@ -5,9 +5,11 @@
     "check": "node scripts/check.js",
     "test": "node --test --test-timeout=60000 tests/*.test.js",
     "verify": "npm run check && npm test",
-    "live": "node scripts/live.js"
+    "live": "node scripts/live.js",
+    "firefox": "node scripts/firefox.js"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "selenium-webdriver": "4.55.0"
   }
 }

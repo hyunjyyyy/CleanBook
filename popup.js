@@ -28,13 +28,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   addBtn.addEventListener('click', () => {
-    const publisher = input.value.trim();
-    if (!publisher) return;
-    if (publisher.length < MIN_KEYWORD_LENGTH) {
+    const names = [...new Set(input.value.split(',').map(name => name.trim()).filter(Boolean))];
+    const short = names.filter(name => name.length < MIN_KEYWORD_LENGTH);
+    addNames(names.filter(name => name.length >= MIN_KEYWORD_LENGTH), short);
+    if (short.length > 0) {
         alert(`${MIN_KEYWORD_LENGTH}자 이상 입력해주세요. 1글자는 오차단 위험이 커서 차단되지 않습니다.`);
-        return;
     }
-    addPublisher(publisher);
+  });
+
+  // 한 줄 입력칸은 줄바꿈을 지워 이름이 붙어버리므로, 쉼표로 바꿔 넣는다.
+  input.addEventListener('paste', (e) => {
+      const text = e.clipboardData.getData('text');
+      if (!/[\r\n]/.test(text)) return;
+      e.preventDefault();
+      const names = text.split(/[\r\n]+/).map(line => line.trim()).filter(Boolean).join(', ');
+      input.setRangeText(names, input.selectionStart, input.selectionEnd, 'end');
   });
 
   input.addEventListener('keydown', (e) => {
@@ -104,9 +112,10 @@ document.addEventListener('DOMContentLoaded', () => {
                       const mergedList = Array.from(newSet);
 
                       browserAPI.storage.sync.set({ blockedPublishers: mergedList }, () => {
+                          importInput.value = '';
+                          if (saveFailed()) return;
                           alert(`복구 완료! 총 ${mergedList.length}개의 차단 목록이 설정되었습니다.`);
                           loadList();
-                          importInput.value = '';
                       });
                   });
 
@@ -120,19 +129,23 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 
-  function addPublisher(publisher) {
+  // 추가하지 못한 이름(rest)은 고칠 수 있게 입력칸에 남긴다.
+  function addNames(names, rest) {
+    if (names.length === 0) return;
     browserAPI.storage.sync.get(['blockedPublishers'], (result) => {
-      const blocked = result.blockedPublishers || [];
-      if (!blocked.includes(publisher)) {
-        blocked.push(publisher);
-        browserAPI.storage.sync.set({ blockedPublishers: blocked }, () => {
-          input.value = '';
-          loadList();
-        });
-      } else {
-        input.value = '';
-      }
+      const blocked = [...new Set([...(result.blockedPublishers || []), ...names])];
+      browserAPI.storage.sync.set({ blockedPublishers: blocked }, () => {
+        if (saveFailed()) return;
+        input.value = rest.join(', ');
+        loadList();
+      });
     });
+  }
+
+  function saveFailed() {
+    if (!browserAPI.runtime.lastError) return false;
+    alert('저장하지 못했습니다. 목록이 저장 한도를 넘었을 수 있으니 이름을 줄여서 다시 시도해주세요.');
+    return true;
   }
 
   function isName(value) {

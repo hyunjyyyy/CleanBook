@@ -42,6 +42,7 @@
 * **오차단 방지:** 제목이나 소개글은 보지 않고 저자/출판사 영역만 검사
 * **정확히 일치 옵션:** 기본은 이름의 일부만 같아도 차단하며, 켜면 이름 전체가 같을 때만 차단 (영문 대소문자는 구분하지 않음)
 * **가림막 UI:** 아예 삭제하는 대신 가림막을 씌워, 클릭하면 그 책의 내용을 확인할 수 있음
+* **책에서 바로 차단\*:** 책에 마우스를 올리면 나오는 '🚫 차단' 버튼에서 저자나 출판사를 골라 차단. 잘못 눌렀다면 바로 실행 취소
 * **바로 반영:** 차단 목록이나 설정을 바꾸면 열려 있는 서점 페이지에 새로고침 없이 적용
 * **백업과 복구:** 차단 목록을 JSON 파일로 저장하고, 복구할 때는 기존 목록에 합침
 * **개인정보 보호:** 외부 서버로 데이터를 보내지 않으며, 목록과 설정은 브라우저 동기화 저장소에만 저장 ([개인정보처리방침](PRIVACY.md))
@@ -54,7 +55,7 @@
 | 알라딘 | 검색 결과(저자 검색 포함) |
 | Yes24 | 검색 결과, 메인(상단 배너 포함), 분야별 목록 |
 
-\* v1.5.1 다음 버전부터 지원합니다. 교보문고 상세 페이지에서 지금 보고 있는 책은 가리지 않습니다.
+\* v1.6.0부터 지원합니다. 교보문고 상세 페이지에서 지금 보고 있는 책은 가리지 않습니다.
 
 <br>
 
@@ -75,16 +76,17 @@
 
 ## 🛠 설치 및 사용 방법
 
-1.  **설치:** [Chrome 웹 스토어](https://chromewebstore.google.com/detail/aimjhnflkobjkaiahlaidmpailejaoki?utm_source=item-share-cb) 또는 [Firefox Add-ons](https://addons.mozilla.org/addon/cleanbook-출판사-필터/)에서 추가
+1.  **설치:** [Chrome 웹 스토어](https://chromewebstore.google.com/detail/aimjhnflkobjkaiahlaidmpailejaoki?utm_source=item-share-cb) 또는 [Firefox Add-ons](https://addons.mozilla.org/addon/cleanbook-출판사-필터/)에서 추가 (Firefox는 128 이상)
 2.  **설정:** 브라우저 우측 상단 🧩 아이콘 클릭 → CleanBook 실행
-3.  **등록:** 차단하고 싶은 **출판사명** 또는 **저자명**을 2글자 이상 입력 후 엔터
+3.  **등록:** 차단하고 싶은 **출판사명** 또는 **저자명**을 2글자 이상 입력 후 엔터. 쉼표나 줄바꿈으로 여러 개를 한 번에 넣을 수 있습니다\*.
+    * 서점에서 책에 마우스를 올리고 **🚫 차단** 버튼을 눌러도 등록됩니다\*.
 4.  **확인:** 서점 페이지에 바로 적용됩니다. 설치 전에 열어 둔 페이지는 한 번 새로고침해 주세요.
 
 <br>
 
 ## 🧪 개발
 
-런타임 의존성과 빌드 단계가 없어, 저장소 폴더를 브라우저에 그대로 로드할 수 있습니다. 테스트에는 Node.js 22와 Playwright를 사용합니다.
+런타임 의존성과 빌드 단계가 없어, 저장소 폴더를 브라우저에 그대로 로드할 수 있습니다. 테스트에는 Node.js 22와 Playwright를 사용하고, Firefox 검사에는 Selenium을 사용합니다.
 
 ```bash
 npm install
@@ -97,6 +99,7 @@ npx playwright install chromium
 | :--- | :--- |
 | `npm run verify` | 정적 규칙 검사와 테스트. 배포 파일을 실제 Chromium에 로드해 확인 |
 | `npm run live -- <키워드>` | 실제 서점에서 차단 결과를 확인하고 `evidence/`에 기록 |
+| `npm run firefox` | 배포 파일을 실제 Firefox에 설치해 차단, 실행 취소, 팝업을 확인 |
 | `./build.sh` | 스토어용 ZIP을 `dist/`에 생성 |
 
 * 로컬 설치와 패키징: [BUILD_ko.md](BUILD_ko.md) ([English](BUILD.md))

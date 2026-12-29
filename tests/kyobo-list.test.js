@@ -1,7 +1,7 @@
 // 교보 베스트셀러, 신상품, 분야별 페이지와 상세 페이지의 추천 목록. 저자와 출판사가 "저자 외 · 출판사 · 날짜" 한 줄로 나온다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { SENTINEL, launch, openFixture, blockedIds, uncovered } = require('./harness');
+const { SENTINEL, launch, openFixture, blockedIds, uncovered, openBlockMenu } = require('./harness');
 
 let ext;
 before(async () => { ext = await launch(); });
@@ -48,4 +48,20 @@ test('교보 상세: 추천 목록의 책만 가리고 지금 보는 책과 인�
 test('교보 상세: "정확히 일치"는 공저자를 나눠 비교한다', async () => {
   assert.deepEqual(await blocked(['김저자'], true, DETAIL), ['ai-co-author', 'best-author']);
   assert.deepEqual(await blocked(['데이비드 J. 리버만'], true, DETAIL), ['ai-initial']);
+});
+
+test('교보 목록: 차단 메뉴에는 "외"와 출간일을 뺀 이름만 나온다', async () => {
+  await ext.setBlocked([]);
+  const page = await openFixture(ext, LIST);
+  assert.deepEqual(await openBlockMenu(page, 'best-bad-author'), ['Gemini', '좋은출판']);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await openBlockMenu(page, 'card-bad-author'), ['Gemini', '좋은출판']);
+});
+
+test('교보 상세: 차단 메뉴는 공저자를 나누되 이름 속 마침표에서는 나누지 않는다', async () => {
+  await ext.setBlocked([]);
+  const page = await openFixture(ext, DETAIL);
+  assert.deepEqual(await openBlockMenu(page, 'ai-co-author'), ['이첫째', '김저자', '박역자']);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await openBlockMenu(page, 'ai-initial'), ['데이비드 J. 리버만']);
 });

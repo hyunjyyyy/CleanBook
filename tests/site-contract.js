@@ -1,7 +1,7 @@
 // 세 서점이 똑같이 지켜야 하는 동작. 서점별 테스트 파일은 url/fixture만 넘긴다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { SENTINEL, launch, blockedWith, blockedIds, uncovered } = require('./harness');
+const { SENTINEL, launch, blockedWith, blockedIds, uncovered, openFixture, openBlockMenu } = require('./harness');
 
 module.exports = function siteContract(site) {
   let ext;
@@ -132,5 +132,74 @@ module.exports = function siteContract(site) {
     } finally {
       await ext.setExact(false);
     }
+  });
+
+  test(`${site.name}: 목록이 비어 있어도 책에서 이름을 골라 바로 차단한다`, async () => {
+    await ext.setBlocked([]);
+    const page = await openFixture(ext, site);
+    assert.deepEqual(await openBlockMenu(page, 'bad-publisher'), ['김저자', '나쁜출판']);
+    await page.locator('#cleanbook-quick .name', { hasText: '나쁜출판' }).click();
+    await waitForIds(page, ['bad-publisher']);
+    assert.deepEqual(await ext.getBlocked(), ['나쁜출판']);
+    // 메뉴가 닫히면 마우스 아래에 있던 다음 책의 버튼이 뜰 수 있으므로, 가려진 책 위로 옮겨서 본다.
+    await page.locator('#cleanbook-quick .name').first().waitFor({ state: 'hidden' });
+    await page.locator('[data-book="bad-publisher"]').hover();
+    await page.locator('#cleanbook-quick .open').waitFor({ state: 'hidden' });
+    assert.equal(page.url(), site.url);
+  });
+
+  test(`${site.name}: 차단 버튼은 책 위에서만 보이고, 가려진 책에는 뜨지 않는다`, async () => {
+    const { page } = await blockedWith(ext, site, []);
+    const button = page.locator('#cleanbook-quick .open');
+    await page.locator('[data-book="clean"]').hover();
+    await button.waitFor();
+    await page.locator('[data-book="sentinel"]').hover();
+    await button.waitFor({ state: 'hidden' });
+    await page.locator('[data-book="clean"]').hover();
+    await button.waitFor();
+    await page.mouse.move(1270, 990);
+    await button.waitFor({ state: 'hidden' });
+  });
+
+  test(`${site.name}: 차단 메뉴는 Esc나 바깥 클릭으로 닫히고 아무것도 저장하지 않는다`, async () => {
+    const { page } = await blockedWith(ext, site, []);
+    const menu = page.locator('#cleanbook-quick .name').first();
+    await openBlockMenu(page, 'clean');
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    await page.mouse.move(1270, 990);
+    await openBlockMenu(page, 'clean');
+    await page.mouse.click(1270, 990);
+    await menu.waitFor({ state: 'hidden' });
+    assert.deepEqual(await ext.getBlocked(), [SENTINEL]);
+  });
+
+  test(`${site.name}: 차단 버튼은 카드 모서리의 장바구니 버튼과 저자 줄을 덮지 않는다`, async () => {
+    const { page } = await blockedWith(ext, site, []);
+    await page.locator('[data-book="clean"]').hover();
+    await page.locator('#cleanbook-quick .open').waitFor();
+    const { button, card, name } = await page.evaluate(() => {
+      const book = document.querySelector('[data-book="clean"]');
+      const link = [...book.querySelectorAll('a')].find((a) => a.textContent === '초록출판');
+      const rect = (e) => e.getBoundingClientRect().toJSON();
+      return { button: rect(document.querySelector('#cleanbook-quick').shadowRoot.querySelector('.open')), card: rect(book), name: rect(link) };
+    });
+    assert.ok(button.left >= name.right, '저자 줄을 덮음');
+    assert.ok(button.right < card.right - 150, '카드 오른쪽의 장바구니 자리를 덮음');
+    assert.ok(button.top < name.bottom && button.bottom > name.top, '저자 줄 옆이 아님');
+  });
+
+  test(`${site.name}: 책에서 차단한 직후 실행 취소하면 그 이름만 목록에서 빠진다`, async () => {
+    const { page } = await blockedWith(ext, site, []);
+    await openBlockMenu(page, 'bad-publisher');
+    await page.locator('#cleanbook-quick .name', { hasText: '나쁜출판' }).click();
+    await waitForIds(page, ['bad-publisher', 'sentinel']);
+    const toast = page.locator('#cleanbook-undo .toast');
+    assert.match(await toast.textContent(), /나쁜출판/);
+    await toast.locator('button').click();
+    await waitForIds(page, ['sentinel']);
+    await toast.waitFor({ state: 'hidden' });
+    assert.deepEqual(await ext.getBlocked(), [SENTINEL]);
+    assert.equal(page.url(), site.url);
   });
 };
