@@ -83,6 +83,58 @@ async function inspectLists(ext) {
   }));
 }
 
+// 교보 상세 페이지. 추천 목록만 가려야 하고, 지금 보는 책은 그대로 보여야 한다.
+// 주소로 바로 들어가면 빈 화면이 나오므로 베스트셀러에서 책을 눌러 들어간다.
+async function inspectDetail(ext) {
+  const name = 'kyobo-detail';
+  const page = await ext.context.newPage();
+  await page.goto(LISTS['kyobo-best'], { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForTimeout(3000);
+  await page.locator('li a[href*="/detail/"]:not([target])').filter({ has: page.locator('img') }).nth(4).click();
+  await page.waitForURL(/product\.kyobobook/, { timeout: 15000 });
+  for (let y = 0; y < 16000; y += 800) {
+    await page.evaluate((v) => scrollTo(0, v), y);
+    await page.waitForTimeout(200);
+  }
+  // 추천 책마다 제목, 가격 등을 뺀 나머지 줄을 저자/출판사로 읽는다.
+  const read = (kws) => page.evaluate((names) => {
+    const id = (a) => (a.getAttribute('href').match(/^(?:https:\/\/product\.kyobobook\.co\.kr)?\/detail\/(\w+)/) || [])[1];
+    const ids = (el) => new Set([...el.querySelectorAll('a[href*="/detail/"]')].map(id).filter(Boolean));
+    const overlays = [...document.querySelectorAll('.cleanbook-overlay')];
+    const self = location.pathname.split('/').pop();
+    const books = [];
+    for (const img of document.querySelectorAll('a[href*="/detail/"] img')) {
+      const link = img.closest('a');
+      if (!id(link) || id(link) === self || !img.offsetWidth) continue;
+      let card = link;
+      while (card.parentElement && ids(card.parentElement).size <= 1) card = card.parentElement;
+      const copy = card.cloneNode(true);
+      copy.querySelectorAll('.cleanbook-overlay').forEach((o) => o.remove());
+      const leaf = [...copy.querySelectorAll('*')].filter((e) => !e.children.length).map((e) => e.textContent.trim());
+      const people = leaf.filter((t) => t && t !== img.alt && !/^(국내도서|외국도서|eBook|무료배송|[\d,.%P원]+)$/.test(t));
+      books.push({ text: img.alt, names: people, expected: people.some((t) => names.some((n) => t.includes(n))),
+        blocked: overlays.some((o) => card.contains(o)), covered: overlays.some((o) => o.parentElement.contains(link)) });
+    }
+    // 책 카드 하나에 속하지 않은 가림막은 지금 보는 책이나 인터뷰를 가린 것이므로 오차단이다.
+    const stray = overlays.filter((o) => ids(o.parentElement).size !== 1 || o.parentElement.contains(document.querySelector('h1')));
+    return [...books, ...stray.map((o) => ({ text: o.parentElement.innerText.slice(0, 60), names: [], expected: false, blocked: true, covered: true }))];
+  }, kws);
+  const lines = (await read([])).flatMap((b) => b.names);
+  // 지금 보는 책의 저자와 출판사도 넣어 그 책이 가려지지 않는지 본다.
+  const own = await page.locator('a[href*="chrcCode="]').first().innerText({ timeout: 5000 }).catch(() => '');
+  // 목록마다 표시 방식이 달라, "저자. 역자" 줄과 "저자 · 출판사" 줄에서 모두 고른다.
+  const last = (mark) => lines.filter((t) => t.includes(mark)).map((t) => t.split(mark).pop());
+  const authors = last('. ').filter((t) => !t.includes(' · '));
+  const publishers = last(' · ');
+  const picks = [...new Set([own, ...authors.slice(0, 3), ...publishers])].filter((t) => t.length > 1);
+  if (!authors.length || !publishers.length) return { name, status: '판정 불가', reason: '추천 목록의 저자 줄을 찾지 못함' };
+  await ext.setBlocked(picks);
+  await page.waitForTimeout(1500);
+  const books = await read(picks);
+  await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
+  return judge(name, books, { picks });
+}
+
 async function inspect(ext, name, site) {
   const page = await ext.context.newPage();
   await page.goto(site.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -115,6 +167,7 @@ async function inspect(ext, name, site) {
     const results = await Promise.all(Object.entries(SITES).map(([name, site]) => inspect(ext, name, site)
       .catch((e) => ({ name, status: '판정 불가', reason: e.message.split('\n')[0] }))));
     results.push(...await inspectLists(ext));
+    results.push(await inspectDetail(ext).catch((e) => ({ name: 'kyobo-detail', status: '판정 불가', reason: e.message.split('\n')[0] })));
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ keyword, at: new Date().toISOString(), results }, null, 2));
     for (const r of results) {
       console.log(`${r.name}: ${r.status} ${r.reason || `(책 ${r.total}, 차단 ${r.blocked}, 오차단 ${r.wrong.length}, 누락 ${r.missed.length}, 일부만 가림 ${r.partial.length})`}`);
