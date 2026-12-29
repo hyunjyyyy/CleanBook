@@ -11,9 +11,22 @@ function shippedFiles() {
   return build.match(/^FILES="(.+)"$/m)[1].split(' ');
 }
 
-async function launch() {
+// slowStorageMs: content.js가 저장소를 읽는 데 걸리는 시간을 늘린다. 배포 파일은 그대로 두고 앞에 파일 하나만 끼운다.
+function slowDownStorage(dir, ms) {
+  const file = path.join(dir, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.content_scripts[0].js.unshift('slow-storage.js');
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  fs.writeFileSync(path.join(dir, 'slow-storage.js'), `{
+    const get = chrome.storage.sync.get.bind(chrome.storage.sync);
+    chrome.storage.sync.get = (keys, done) => setTimeout(() => get(keys, done), ${ms});
+  }`);
+}
+
+async function launch({ slowStorageMs } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanbook-'));
   for (const f of shippedFiles()) fs.cpSync(path.join(ROOT, f), path.join(dir, f), { recursive: true });
+  if (slowStorageMs) slowDownStorage(dir, slowStorageMs);
 
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',

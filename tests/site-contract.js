@@ -188,4 +188,18 @@ module.exports = function siteContract(site) {
     assert.ok(button.right < card.right - 150, '카드 오른쪽의 장바구니 자리를 덮음');
     assert.ok(button.top < name.bottom && button.bottom > name.top, '저자 줄 옆이 아님');
   });
+
+  test(`${site.name}: 책에서 차단한 직후 실행 취소하면 그 이름만 목록에서 빠진다`, async () => {
+    const { page } = await blockedWith(ext, site, []);
+    await openBlockMenu(page, 'bad-publisher');
+    await page.locator('#cleanbook-quick .name', { hasText: '나쁜출판' }).click();
+    await waitForIds(page, ['bad-publisher', 'sentinel']);
+    const toast = page.locator('#cleanbook-undo .toast');
+    assert.match(await toast.textContent(), /나쁜출판/);
+    await toast.locator('button').click();
+    await waitForIds(page, ['sentinel']);
+    await toast.waitFor({ state: 'hidden' });
+    assert.deepEqual(await ext.getBlocked(), [SENTINEL]);
+    assert.equal(page.url(), site.url);
+  });
 };

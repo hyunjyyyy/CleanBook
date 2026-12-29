@@ -124,6 +124,8 @@ function debounceRAF(fn) {
 browserAPI.storage.sync.get(['blockedPublishers', 'exactMatch'], (result) => {
     blockedListCache = result.blockedPublishers || [];
     exactMatchMode = !!result.exactMatch;
+    // 목록을 읽은 뒤에 시작한다. 먼저 시작하면 빈 목록으로 검사를 끝낸 책이 끝까지 가려지지 않는다.
+    if (currentSiteKey) initSite(currentSiteKey);
     runCurrentSite();
 });
 
@@ -390,7 +392,10 @@ function initQuickBlock(config) {
             button.textContent = name;
             button.addEventListener('click', () => addBlocked(name, (failed) => {
                 if (failed) showTitle('저장하지 못했습니다. 차단 목록이 저장 한도를 넘었을 수 있습니다.');
-                else hide();
+                else {
+                    hide();
+                    showUndo(name);
+                }
             }));
             menu.append(button);
         });
@@ -398,12 +403,62 @@ function initQuickBlock(config) {
     });
 }
 
-// 저장하면 storage.onChanged가 화면을 다시 검사해 책을 가린다.
-function addBlocked(name, done) {
+// 저장하면 storage.onChanged가 화면을 다시 검사해 책을 가리거나 다시 보여준다.
+function updateBlocked(change, done) {
     browserAPI.storage.sync.get(['blockedPublishers'], (result) => {
-        const blocked = [...new Set([...(result.blockedPublishers || []), name])];
+        const blocked = change(result.blockedPublishers || []);
         browserAPI.storage.sync.set({ blockedPublishers: blocked }, () => done(!!browserAPI.runtime.lastError));
     });
 }
 
-if (currentSiteKey) initSite(currentSiteKey);
+const addBlocked = (name, done) => updateBlocked(list => [...new Set([...list, name])], done);
+const removeBlocked = (name, done) => updateBlocked(list => list.filter(item => item !== name), done);
+
+// ========================================================
+// 실행 취소: 책에서 차단한 직후 잠깐 띄우는 알림
+// ========================================================
+
+const UNDO_MS = 6000;
+const UNDO_STYLE = `
+  :host { all: initial; position: fixed; left: 0; right: 0; bottom: 24px; z-index: 2147483647; pointer-events: none;
+    display: flex; justify-content: center; font: 14px/1.4 sans-serif; }
+  .toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 80%; padding: 10px 12px 10px 16px;
+    background: #333; color: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+  .text { word-break: break-all; }
+  button { flex: none; padding: 6px 10px; border: 1px solid #aaa; border-radius: 6px; background: none; color: white;
+    font: inherit; font-weight: bold; cursor: pointer; }
+  button:hover { background: #555; }
+  button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+`;
+
+function showUndo(name) {
+    document.getElementById('cleanbook-undo')?.remove();
+
+    const host = document.createElement('div');
+    host.id = 'cleanbook-undo';
+    const style = document.createElement('style');
+    style.textContent = UNDO_STYLE;
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    text.className = 'text';
+    text.textContent = `'${name}' 차단됨`;
+    const undo = document.createElement('button');
+    undo.textContent = '실행 취소';
+    toast.append(text, undo);
+    host.attachShadow({ mode: 'open' }).append(style, toast);
+    document.documentElement.appendChild(host);
+
+    // 누르려는 순간 사라지지 않게, 마우스를 올린 동안에는 시간을 재지 않는다.
+    let timer;
+    const start = () => { timer = setTimeout(() => host.remove(), UNDO_MS); };
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', start);
+    start();
+
+    undo.addEventListener('click', () => removeBlocked(name, (failed) => {
+        if (failed) text.textContent = '취소하지 못했습니다. 다시 시도해주세요.';
+        else host.remove();
+    }));
+}
