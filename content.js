@@ -214,6 +214,9 @@ function blockItem(element, name, color) {
         }
     }
 
+    // 가림막의 z-index가 책 안에서만 통하게 해, 서점의 고정 메뉴를 덮지 않게 한다.
+    element.style.isolation = 'isolate';
+
     const overlay = document.createElement('div');
     overlay.className = 'cleanbook-overlay';
     const finalColor = color || 'red';
