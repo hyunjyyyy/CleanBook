@@ -36,8 +36,9 @@ const SITE_CONFIG = {
     hostname: 'aladin.co.kr',
     label: '알라딘',
     // 분야별 페이지의 .b-author는 "저자 지음 | 출판사" 한 줄이며, 대부분 링크가 없다.
-    targetSelector: 'a[href*="PublisherSearch"], a[href*="AuthorSearch"], .b-author',
-    containerSelectors: ['.ss_book_box', '.ss_book_list > li', '.v2_box_item', 'div[id^="bg_"]', 'li:has(.b-author)', 'dl:has(.b-author)'],
+    // 메인의 .author에는 저자만 있다. 상단 배너는 슬라이드 하나에 책이 여러 권이라 책마다 따로 가린다.
+    targetSelector: 'a[href*="PublisherSearch"], a[href*="AuthorSearch"], .b-author, .w_booklist_type .author, .welcome_top_bn .author',
+    containerSelectors: ['.welcome_top_bn .book_type > div', '.w_booklist_type .swiper-slide', '.ss_book_box', '.ss_book_list > li', '.v2_box_item', 'div[id^="bg_"]', 'li:has(.b-author)', 'dl:has(.b-author)'],
     splitNames: splitAladinNames,
     singleName: 'a',
     color: '#eb3b94'
@@ -175,6 +176,14 @@ function initSite(siteKey) {
     const config = SITE_CONFIG[siteKey];
     log(`[CleanBook] ${config.label} 모듈 시작`);
     initQuickBlock(config);
+    // 슬라이드처럼 서점이 책을 통째로 복제하면 가림막도 함께 복제되므로, 가림막마다가 아니라 문서에서 클릭을 받는다.
+    document.addEventListener('click', (e) => {
+        const overlay = e.target.closest('.cleanbook-overlay');
+        if (!overlay) return;
+        e.stopPropagation();
+        e.preventDefault();
+        removeOverlay(overlay);
+    }, true);
     const observer = new MutationObserver(debounceRAF(() => runSite(siteKey)));
     if (document.body) observer.observe(document.body, { childList: true, subtree: true });
 }
@@ -285,12 +294,6 @@ function blockItem(element, name, color) {
     overlay.style.alignItems = 'center';
     overlay.style.justifyContent = 'center';
     overlay.style.cursor = 'pointer';
-
-    overlay.addEventListener('click', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        removeOverlay(overlay);
-    });
 
     element.appendChild(overlay);
 }

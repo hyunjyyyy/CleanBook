@@ -32,6 +32,7 @@ const LISTS = {
   'kyobo-best': 'https://store.kyobobook.co.kr/bestseller/online/weekly',
   'kyobo-new': 'https://store.kyobobook.co.kr/new/md/domestic',
   'kyobo-category': 'https://store.kyobobook.co.kr/category/domestic/33/home',
+  'aladin-main': 'https://www.aladin.co.kr/home/welcome.aspx',
   'aladin-best': 'https://www.aladin.co.kr/shop/common/wbest.aspx',
   'aladin-new': 'https://www.aladin.co.kr/shop/common/wnew.aspx',
   'aladin-category': 'https://www.aladin.co.kr/shop/wbrowse.aspx?CID=1',
@@ -43,6 +44,7 @@ const LISTS = {
 
 // 알라딘과 Yes24 목록의 책과 이름 요소. 없는 페이지(교보)는 readLines로 읽는다.
 const LIST_BOOKS = {
+  'aladin-main': { item: '.w_booklist_type .swiper-slide, .welcome_top_bn .book_type > div', people: '.author' },
   'aladin-best': SITES.aladin,
   'aladin-new': SITES.aladin,
   'aladin-category': { item: 'li, dl', people: '.b-author' },

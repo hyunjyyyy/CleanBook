@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- 2026-12-31 실제 메인(welcome.aspx)의 클래스 구조를 축약. 메인에는 출판사가 나오지 않는다. 책 정보는 가상 -->
+<html><head><meta charset="utf-8"><title>fixture</title><style>
+.swiper-wrapper{display:flex} .swiper-slide{position:relative;width:182px;margin-right:30px} .book_type{display:flex;width:1020px}
+.book_type>div{width:200px} .cover img{width:120px;height:170px}
+</style></head><body>
+<div class="swiper welcome_top_bn"><div class="swiper-wrapper" id="topbanner_wrapper"><div class="swiper-slide book_type">
+<div data-book="banner"><a href="/shop/wproduct.aspx?ItemId=banner"><div class="cover"><div class="cover_img"><img alt=""></div></div><div class="tit">배너 책</div><div class="sub">한여덟이 추천한 책</div><div class="author">김하나 지음, 최네찌 옮김</div></a></div>
+<div data-book="banner2"><a href="/shop/wproduct.aspx?ItemId=banner2"><div class="cover"><div class="cover_img"><img alt=""></div></div><div class="tit">옆에 있는 배너 책</div><div class="sub">김하나 추천</div><div class="author">서아홉 지음</div></a></div>
+</div></div></div>
+<div class="swiper w_booklist_type" id="w_thisMonth"><div class="swiper-wrapper">
+<div class="swiper-slide" data-book="sentinel"><div class="cover"><a href="/shop/wproduct.aspx?ItemId=sentinel"><img alt=""></a></div><div class="text type1"><div class="tit"><a href="/shop/wproduct.aspx?ItemId=sentinel">기준 책</a></div><div class="author">센티널출판</div></div></div>
+<div class="swiper-slide" data-book="one"><div class="cover"><a href="/shop/wproduct.aspx?ItemId=one"><img alt=""></a></div><div class="text type1"><div class="tit"><a href="/shop/wproduct.aspx?ItemId=one">평범한 책</a></div><div class="author">김하나</div></div></div>
+<div class="swiper-slide" data-book="many"><div class="cover"><a href="/shop/wproduct.aspx?ItemId=many"><img alt=""></a></div><div class="text type1"><div class="tit"><a href="/shop/wproduct.aspx?ItemId=many">여럿이 쓴 책</a></div><div class="author">이두리, 박세찌(필명)</div></div></div>
+<div class="swiper-slide" data-book="title"><div class="cover"><a href="/shop/wproduct.aspx?ItemId=title"><img alt=""></a></div><div class="text type1"><div class="tit"><a href="/shop/wproduct.aspx?ItemId=title">김하나 이야기</a></div><div class="author">윤일곱</div></div></div>
+<div class="swiper-slide" data-book="sub"><div class="cover"><a href="/shop/wproduct.aspx?ItemId=sub"><img alt=""></a></div><div class="text type1"><div class="tit"><a href="/shop/wproduct.aspx?ItemId=sub">소개글만 있는 책</a></div><div class="sub">김하나 작가의 신작</div></div></div>
+</div></div>
+</body></html>
