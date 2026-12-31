@@ -27,12 +27,49 @@ async function searchYes24(page) {
   await moved;
 }
 
-// 교보 목록 페이지. 페이지에 나온 저자와 출판사를 골라 차단하고, 화면 좌표로 저자 줄과 표지가 덮였는지 본다.
+// 목록 페이지. 페이지에 나온 저자와 출판사를 골라 차단하고, 화면 좌표로 저자 줄과 표지가 덮였는지 본다.
 const LISTS = {
   'kyobo-best': 'https://store.kyobobook.co.kr/bestseller/online/weekly',
   'kyobo-new': 'https://store.kyobobook.co.kr/new/md/domestic',
   'kyobo-category': 'https://store.kyobobook.co.kr/category/domestic/33/home',
+  'aladin-best': 'https://www.aladin.co.kr/shop/common/wbest.aspx',
+  'aladin-new': 'https://www.aladin.co.kr/shop/common/wnew.aspx',
+  'aladin-category': 'https://www.aladin.co.kr/shop/wbrowse.aspx?CID=1',
+  'aladin-category-kids': 'https://www.aladin.co.kr/shop/wbrowse.aspx?CID=13789',
+  'yes24-best': 'https://www.yes24.com/product/category/bestseller',
+  'yes24-steady': 'https://www.yes24.com/product/category/steadyseller',
+  'yes24-new': 'https://www.yes24.com/product/category/newproduct',
 };
+
+// 알라딘과 Yes24 목록의 책과 이름 요소. 없는 페이지(교보)는 readLines로 읽는다.
+const LIST_BOOKS = {
+  'aladin-best': SITES.aladin,
+  'aladin-new': SITES.aladin,
+  'aladin-category': { item: 'li, dl', people: '.b-author' },
+  'aladin-category-kids': { item: 'li, dl', people: '.b-author' },
+  'yes24-best': { item: '.itemUnit', people: '.info_auth a, .info_pub a' },
+  'yes24-steady': { item: '.itemUnit', people: '.info_auth a, .info_pub a' },
+  'yes24-new': { item: '.itemUnit', people: '.info_auth a, .info_pub a' },
+};
+
+const readBooks = (page, { item, people }, names) => page.evaluate(({ item, people, kws }) => {
+  const rect = (e) => e.getBoundingClientRect();
+  const overlays = [...document.querySelectorAll('.cleanbook-overlay')];
+  return [...document.querySelectorAll(item)].filter((el) => el.offsetWidth && el.querySelector(people)).map((el) => {
+    // 이름만 남긴다: "이두리 지음, 최네찌 옮김 | 가나출판" → 이두리, 최네찌, 가나출판
+    const who = [...el.querySelectorAll(people)].flatMap((e) => e.innerText.split(/[|,]/))
+      .map((n) => n.trim().replace(/( 외)? \(?(지음|지은이|옮김|옮긴이|엮음|그림|글|글\.그림|감수|원작)\)?$/, '')).filter((n) => n && !/^\d{4}년/.test(n));
+    // 카드 바깥이나 안쪽 어디에 있든, 이 책 위에 놓인 가림막을 센다.
+    const over = overlays.filter((o) => el.contains(o) || o.parentElement.contains(el)).map(rect);
+    const covers = [...el.querySelectorAll('a img')].filter((i) => i.offsetWidth > 40).map(rect);
+    const inside = (o, b) => o.left <= b.left + 4 && o.top <= b.top + 4 && o.right >= b.right - 4 && o.bottom >= b.bottom - 4;
+    return { text: el.innerText.replace(/\s+/g, ' ').slice(0, 90), names: who,
+      expected: who.some((n) => kws.some((k) => n.toLowerCase().includes(k.toLowerCase()))),
+      blocked: over.length > 0, covered: covers.length > 0 && over.some((o) => inside(o, covers[0])) };
+  });
+}, { item, people, kws: names });
+
+const readList = (name, page, names) => (LIST_BOOKS[name] ? readBooks(page, LIST_BOOKS[name], names) : readLines(page, names));
 
 const readLines = (page, names) => page.evaluate((kws) => {
   const text = (e) => e.innerText.replace(/\s+/g, ' ').trim();
@@ -63,21 +100,21 @@ function judge(name, books, extra) {
 async function openList(ext, name, url) {
   const page = await ext.context.newPage();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.locator('a[href*="/detail/"] img').first().waitFor({ timeout: 15000 });
+  await page.locator(LIST_BOOKS[name] ? LIST_BOOKS[name].people : 'a[href*="/detail/"] img').first().waitFor({ state: 'attached', timeout: 15000 });
   await page.waitForTimeout(3000);
-  return { name, page, lines: await readLines(page, []) };
+  return { name, page, lines: await readList(name, page, []) };
 }
 
 async function inspectLists(ext) {
   const opened = await Promise.all(Object.entries(LISTS).map(([name, url]) => openList(ext, name, url)
     .catch((e) => ({ name, reason: e.message.split('\n')[0] }))));
-  const picks = [...new Set(opened.flatMap(({ lines }) => (lines && lines.length ? [lines[0].names[0], lines[Math.floor(lines.length / 2)].names[1]] : [])))];
+  const picks = [...new Set(opened.flatMap(({ lines }) => (lines && lines.length ? [lines[0].names[0], lines[Math.floor(lines.length / 2)].names.at(-1)] : [])))];
   await ext.setBlocked(picks);
   return Promise.all(opened.map(async ({ name, page, lines, reason }) => {
     if (!lines || !lines.length) return { name, status: '판정 불가', reason: reason || '저자 줄을 찾지 못함' };
     await page.bringToFront();
     await page.waitForTimeout(1500);
-    const books = await readLines(page, picks);
+    const books = await readList(name, page, picks);
     await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
     return judge(name, books, { picks });
   }));
