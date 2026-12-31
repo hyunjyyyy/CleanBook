@@ -14,7 +14,7 @@ echo "Building $PROJECT_NAME v$VERSION..."
 mkdir -p $DIST_DIR
 
 # Files to include in the package (README screenshots in images/ are not used by the extension)
-FILES="manifest.json content.js popup.js popup.html icons PRIVACY.md"
+FILES="manifest.json sites.js quick-block.js content.js popup.js popup.html icons PRIVACY.md"
 
 # Package for Chrome/Generic (ZIP)
 CHROME_ZIP="$DIST_DIR/${PROJECT_NAME}_v${VERSION}_chrome.zip"

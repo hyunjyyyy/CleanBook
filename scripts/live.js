@@ -8,7 +8,7 @@ const keyword = process.argv[2] || 'gemini';
 const q = encodeURIComponent(keyword);
 const out = path.join(ROOT, 'evidence');
 
-// people: 저자/출판사 요소. content.js와 따로 적어야 선택자 실수를 잡을 수 있다.
+// people: 저자/출판사 요소. sites.js와 따로 적어야 선택자 실수를 잡을 수 있다.
 const SITES = {
   kyobo: { url: `https://search.kyobobook.co.kr/search?keyword=${q}`, item: '.prod_item', people: '.prod_author_info .author, .prod_publish .text' },
   aladin: { url: `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=All&SearchWord=${q}`, item: '.ss_book_box', people: 'a[href*="AuthorSearch"], a[href*="PublisherSearch"]' },

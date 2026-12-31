@@ -33,7 +33,7 @@
         "*://*.aladin.co.kr/*",
         "*://*.yes24.com/*"
       ],
-      "js": ["content.js"],
+      "js": ["sites.js", "quick-block.js", "content.js"],
       "run_at": "document_end"
     }
   ]
