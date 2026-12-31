@@ -35,8 +35,12 @@ const SITE_CONFIG = {
   aladin: {
     hostname: 'aladin.co.kr',
     label: '알라딘',
-    targetSelector: 'a[href*="PublisherSearch"], a[href*="AuthorSearch"]',
-    containerSelectors: ['.ss_book_box', '.ss_book_list > li', '.v2_box_item', 'div[id^="bg_"]'],
+    // 분야별 페이지의 .b-author는 "저자 지음 | 출판사" 한 줄이며, 대부분 링크가 없다.
+    // 메인의 .author에는 저자만 있다. 상단 배너는 슬라이드 하나에 책이 여러 권이라 책마다 따로 가린다.
+    targetSelector: 'a[href*="PublisherSearch"], a[href*="AuthorSearch"], .b-author, .w_booklist_type .author, .welcome_top_bn .author',
+    containerSelectors: ['.welcome_top_bn .book_type > div', '.w_booklist_type .swiper-slide', '.ss_book_box', '.ss_book_list > li', '.v2_box_item', 'div[id^="bg_"]', 'li:has(.b-author)', 'dl:has(.b-author)'],
+    splitNames: splitAladinNames,
+    singleName: 'a',
     color: '#eb3b94'
   },
   yes24: {
@@ -48,7 +52,7 @@ const SITE_CONFIG = {
     targetSelector: '.info_auth, .info_pub, .goods_auth, .goods_pub, .authPub a',
     containerSelectors: ['li', 'tr', '.goods_grp', '.itemUnit', 'div[class*="item"]'],
     splitNames: splitYes24Names,
-    // 이름 하나만 담은 요소. "마바 기획"의 기획을 역할로 보고 떼지 않게, 차단 메뉴에서 나누지 않는다.
+    // 이름 하나만 담은 요소. "마바 기획"의 기획을 역할로 보고 떼지 않게, 나누지 않는다.
     singleName: '.info_pub, .goods_pub, .authPub a',
     color: '#0089FF'
   }
@@ -97,6 +101,24 @@ function splitKyoboNames(text) {
     return text.split(' · ')
         .filter(part => !/^\d{4}\.\d{2}\.\d{2}$/.test(part))
         .map(part => part.replace(/ 외( \d+명)?$/, ''));
+}
+
+// 알라딘 분야별 페이지의 "이두리.박세찌 지음, 최네찌 외 옮김 | 가나출판 | 2026년 12월"에서 이름만:
+// ["이두리", "박세찌", "최네찌", "가나출판"]
+// "J.K. 롤링"은 나누지 않게 한글 사이의 마침표만 보고, "Doe, Jane"은 한 사람이므로 한글이 없으면 나누지 않는다.
+const ALADIN_ROLE = /\s+\(?(?:지음|지은이|옮김|옮긴이|엮음|엮은이|글[.·]?그림|글|그림|사진|감수|원작|원안|기획|구성|디자인|캐릭터|저자|편역|편저|해제|해설|각색|각본|삽화|일러스트|정리|추천)\)?$/;
+function splitAladinNames(text) {
+    const [people, ...rest] = text.split('|').map(part => part.trim());
+    const authors = /[가-힣]/.test(people) ? people.split(',').flatMap(part => part.trim()
+        .replace(ALADIN_ROLE, '')
+        .replace(/ 외( \d+명)?$/, '')
+        .split(/(?<=[가-힣])\.(?=[가-힣])/)) : [people];
+    return [...authors, ...rest.filter(part => !/^\d{4}년/.test(part))].filter(Boolean);
+}
+
+// 이름 하나만 담은 요소는 나누지 않는다.
+function splitterFor(target, config) {
+    return config.singleName && target.matches(config.singleName) ? null : config.splitNames;
 }
 
 function findBlockedMatch(blockedList, cleanText, splitNames) {
@@ -154,6 +176,14 @@ function initSite(siteKey) {
     const config = SITE_CONFIG[siteKey];
     log(`[CleanBook] ${config.label} 모듈 시작`);
     initQuickBlock(config);
+    // 슬라이드처럼 서점이 책을 통째로 복제하면 가림막도 함께 복제되므로, 가림막마다가 아니라 문서에서 클릭을 받는다.
+    document.addEventListener('click', (e) => {
+        const overlay = e.target.closest('.cleanbook-overlay');
+        if (!overlay) return;
+        e.stopPropagation();
+        e.preventDefault();
+        removeOverlay(overlay);
+    }, true);
     const observer = new MutationObserver(debounceRAF(() => runSite(siteKey)));
     if (document.body) observer.observe(document.body, { childList: true, subtree: true });
 }
@@ -195,7 +225,7 @@ function blockSite(siteKey) {
             cardTargets.get(container).add(target);
 
             const cleanText = text.replace(/\s+/g, ' ').toLowerCase();
-            const matchedKeyword = findBlockedMatch(blockedListCache, cleanText, config.splitNames);
+            const matchedKeyword = findBlockedMatch(blockedListCache, cleanText, splitterFor(target, config));
             if (matchedKeyword) blockItem(container, matchedKeyword, config.color);
         }
         checkedSet.add(target);
@@ -265,12 +295,6 @@ function blockItem(element, name, color) {
     overlay.style.justifyContent = 'center';
     overlay.style.cursor = 'pointer';
 
-    overlay.addEventListener('click', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        removeOverlay(overlay);
-    });
-
     element.appendChild(overlay);
 }
 
@@ -322,8 +346,9 @@ function lineEnd(card) {
 function cardNames(card, config) {
     const names = cardLines(card).flatMap(target => {
         const text = target.innerText.trim().replace(/\s+/g, ' ');
-        if (!config.splitNames || (config.singleName && target.matches(config.singleName))) return [text];
-        const parts = config.splitNames(text).filter(name => name !== text);
+        const splitNames = splitterFor(target, config);
+        if (!splitNames) return [text];
+        const parts = splitNames(text).filter(name => name !== text);
         return parts.length > 0 ? parts : [text];
     });
     return [...new Set(names)].filter(name => name.length >= MIN_KEYWORD_LENGTH && !blockedListCache.includes(name));
