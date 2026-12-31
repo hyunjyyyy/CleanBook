@@ -2,7 +2,8 @@
 
 교보문고, 알라딘, Yes24에서 특정 출판사/저자의 책을 가리는 MV3 확장. 빌드 단계와 런타임 의존성이 없다.
 
-- `content.js`: 서점별 필터와 가림막 / `popup.js`: 차단 목록 관리
+- `sites.js`: 서점별 선택자와 이름 나누기 / `content.js`: 검사와 가림막 / `quick-block.js`: 책에서 바로 차단 / `popup.js`: 차단 목록 관리
+- 앞의 세 파일은 `manifest.json`에 적힌 순서로 로드되고 전역 이름을 공유한다. `content.js`가 마지막이다.
 - `tests/site-contract.js`: 세 서점이 똑같이 지켜야 하는 동작
 
 ## 완료 = 증명
